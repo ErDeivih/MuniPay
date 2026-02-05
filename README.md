@@ -15,9 +15,9 @@
 Accede directamente desde cualquier navegador. No requiere instalación.
 
 ### 📱 Versión Android
-**→ [Descargar APK](https://github.com/ErDeivih/MuniPay/releases/latest/download/munipay-v1.0.0.apk)**
+**→ [Descargar APK](https://github.com/ErDeivih/MuniPay/releases/latest)**
 
-1. Descarga el APK (53MB)
+1. Descarga el archivo ZIP y extrae el APK
 2. Permite instalación desde fuentes desconocidas en tu dispositivo
 3. Instala y ¡listo!
 
