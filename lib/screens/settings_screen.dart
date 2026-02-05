@@ -1,0 +1,727 @@
+import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+import '../providers/auth_provider.dart';
+import '../providers/team_provider.dart';
+import '../services/firestore_service.dart';
+import '../services/excel_export_service.dart';
+// import '../widgets/common_widgets.dart'; // Removed unused import
+import '../models/models.dart';
+import '../utils/error_handler.dart';
+import '../utils/logger.dart';
+
+import 'team_selection_screen.dart';
+import 'sanctions_screen.dart';
+import 'members_screen.dart';
+
+class SettingsScreen extends StatelessWidget {
+  const SettingsScreen({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final authProvider = Provider.of<AuthProvider>(context);
+    final teamProvider = Provider.of<TeamProvider>(context);
+    final userProfile = authProvider.userProfile;
+
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('Configuración'),
+      ),
+      body: ListView(
+        padding: const EdgeInsets.all(16),
+        children: [
+          if (userProfile != null) ...[
+            Card(
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: Column(
+                  children: [
+                    CircleAvatar(
+                      radius: 40,
+                      backgroundColor: Theme.of(context).primaryColor,
+                      child: Text(
+                        userProfile.nombre[0].toUpperCase(),
+                        style: const TextStyle(
+                          fontSize: 32,
+                          color: Colors.white,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    Text(
+                      userProfile.nombreCompleto,
+                      style: Theme.of(context).textTheme.headlineSmall?.copyWith(
+                            fontWeight: FontWeight.bold,
+                          ),
+                    ),
+                    Text(
+                      userProfile.email,
+                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                            color: Colors.grey,
+                          ),
+                    ),
+                    if (userProfile.usuario != null) ...[
+                      const SizedBox(height: 4),
+                      Text(
+                        '@${userProfile.usuario}',
+                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                              color: Colors.grey,
+                            ),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            ),
+            const SizedBox(height: 16),
+          ],
+          
+          // Sección "Editar Perfil" eliminada para evitar inconsistencias en registros existentes
+          
+          _SettingsSection(
+            title: 'Equipo',
+            items: [
+              _SettingsItem(
+                icon: Icons.swap_horiz,
+                title: 'Cambiar Equipo',
+                onTap: () {
+                  teamProvider.clearTeam();
+                  Navigator.of(context).pushReplacement(
+                    MaterialPageRoute(builder: (_) => const TeamSelectionScreen()),
+                  );
+                },
+              ),
+              if (teamProvider.isAdmin) ...[
+                _SettingsItem(
+                  icon: Icons.list,
+                  title: 'Catálogo de Sanciones',
+                  onTap: () => Navigator.of(context).push(
+                    MaterialPageRoute(builder: (_) => const SanctionCatalogScreen()),
+                  ),
+                ),
+                _SettingsItem(
+                  icon: Icons.people,
+                  title: 'Miembros del Equipo',
+                  onTap: () => Navigator.of(context).push(
+                    MaterialPageRoute(builder: (_) => const TeamMembersScreen()),
+                  ),
+                ),
+                _SettingsItem(
+                  icon: Icons.qr_code,
+                  title: 'Código de Invitación',
+                  onTap: () => _showInvitationCodeDialog(context),
+                ),
+                _SettingsItem(
+                  icon: Icons.backup,
+                  title: 'Descargar Backup Completo',
+                  onTap: () => _exportSummary(context),
+                ),
+              ],
+            ],
+          ),
+          
+          _SettingsSection(
+            title: 'Cuenta',
+            items: [
+              _SettingsItem(
+                icon: Icons.exit_to_app,
+                title: 'Abandonar Equipo',
+                onTap: () => _showLeaveTeamDialog(context),
+                textColor: Colors.orange,
+              ),
+              _SettingsItem(
+                icon: Icons.logout,
+                title: 'Cerrar Sesión',
+                onTap: () async {
+                  final shouldLogout = await showDialog<bool>(
+                    context: context,
+                    builder: (context) => AlertDialog(
+                      title: const Text('Cerrar Sesión'),
+                      content: const Text('¿Estás seguro que quieres cerrar sesión?'),
+                      actions: [
+                        TextButton(
+                          onPressed: () => Navigator.of(context).pop(false),
+                          child: const Text('Cancelar'),
+                        ),
+                        TextButton(
+                          onPressed: () => Navigator.of(context).pop(true),
+                          child: const Text('Cerrar Sesión'),
+                        ),
+                      ],
+                    ),
+                  );
+
+                  if (shouldLogout == true && context.mounted) {
+                    await authProvider.signOut();
+                    if (context.mounted) {
+                      Navigator.of(context).pushNamedAndRemoveUntil('/', (route) => false);
+                    }
+                  }
+                },
+                textColor: Colors.red,
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  // Función _showEditProfileDialog eliminada - causaba inconsistencias en registros existentes
+  
+  void _showLeaveTeamDialog(BuildContext context) async {
+    final authProvider = Provider.of<AuthProvider>(context, listen: false);
+    final teamProvider = Provider.of<TeamProvider>(context, listen: false);
+    final userProfile = authProvider.userProfile;
+    final currentTeam = teamProvider.currentTeam;
+
+    if (userProfile == null || currentTeam == null) return;
+
+    final firestoreService = FirestoreService();
+    
+    // Verificar si el usuario tiene multas pendientes
+    final stats = await firestoreService.getPlayerStats(
+      currentTeam.id,
+      userProfile.id,
+    );
+    final hasPendingFines = (stats['totalDebt'] ?? 0) > 0;
+
+    // Verificar si es admin y cuántos admins hay
+    final isUserAdmin = teamProvider.isAdmin;
+    int adminCount = 0;
+    List<TeamMember> nonAdminMembers = [];
+    
+    if (isUserAdmin) {
+      // Obtener todos los miembros activos del equipo
+      final membersSnapshot = await firestoreService.db
+          .collection('teamMembers')
+          .where('teamId', isEqualTo: currentTeam.id)
+          .where('estado', isEqualTo: 'activo')
+          .get();
+      
+      final allMembers = membersSnapshot.docs
+          .map((doc) => TeamMember.fromFirestore(doc))
+          .toList();
+      
+      // Contar admins y obtener no-admins
+      for (var member in allMembers) {
+        if (member.isAdmin) {
+          adminCount++;
+        } else {
+          nonAdminMembers.add(member);
+        }
+      }
+    }
+
+    if (!context.mounted) return;
+
+    // Si es el último admin, mostrar opciones especiales
+    if (isUserAdmin && adminCount == 1) {
+      _showLastAdminOptions(context, currentTeam, userProfile, nonAdminMembers, hasPendingFines);
+      return;
+    }
+
+    // Flujo normal de abandonar equipo
+    final shouldLeave = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Abandonar Equipo'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text('¿Estás seguro que quieres abandonar este equipo?'),
+            const SizedBox(height: 16),
+            if (hasPendingFines) ...[
+              const Text(
+                '⚠️ Tienes multas pendientes',
+                style: TextStyle(
+                  color: Colors.orange,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+              const SizedBox(height: 8),
+              const Text(
+                'Se creará un jugador temporal con tu nombre para mantener el registro de tus multas.',
+                style: TextStyle(fontSize: 13),
+              ),
+            ],
+            const SizedBox(height: 16),
+            const Text(
+              'Esta acción no se puede deshacer.',
+              style: TextStyle(
+                color: Colors.red,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: const Text('Cancelar'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(true),
+            style: TextButton.styleFrom(
+              foregroundColor: Colors.red,
+            ),
+            child: const Text('Abandonar'),
+          ),
+        ],
+      ),
+    );
+
+    if (shouldLeave == true && context.mounted) {
+      await _executeLeaveTeam(context, currentTeam.id, userProfile.id, userProfile.nombreCompleto);
+    }
+  }
+
+  void _showLastAdminOptions(
+    BuildContext context,
+    Team currentTeam,
+    UserProfile userProfile,
+    List<TeamMember> nonAdminMembers,
+    bool hasPendingFines,
+  ) async {
+    final option = await showDialog<String>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Eres el último administrador'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text(
+              'Como último administrador del equipo, debes elegir:',
+              style: TextStyle(fontWeight: FontWeight.bold),
+            ),
+            const SizedBox(height: 16),
+            if (hasPendingFines) ...[
+              const Text(
+                '⚠️ Tienes multas pendientes',
+                style: TextStyle(color: Colors.orange, fontSize: 13),
+              ),
+              const Text(
+                'Se creará un jugador temporal si abandonas el equipo.',
+                style: TextStyle(fontSize: 12),
+              ),
+              const SizedBox(height: 16),
+            ],
+            const ListTile(
+              contentPadding: EdgeInsets.zero,
+              leading: Icon(Icons.person_add, color: Colors.blue),
+              title: Text('Designar nuevo administrador'),
+              subtitle: Text('Elige un miembro para promover antes de salir'),
+            ),
+            const Divider(),
+            const ListTile(
+              contentPadding: EdgeInsets.zero,
+              leading: Icon(Icons.delete_forever, color: Colors.red),
+              title: Text('Borrar equipo'),
+              subtitle: Text('Eliminar el equipo completamente'),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop('cancel'),
+            child: const Text('Cancelar'),
+          ),
+          if (nonAdminMembers.isNotEmpty)
+            TextButton(
+              onPressed: () => Navigator.of(context).pop('promote'),
+              child: const Text('Designar Admin'),
+            ),
+          TextButton(
+            onPressed: () => Navigator.of(context).pop('delete'),
+            style: TextButton.styleFrom(foregroundColor: Colors.red),
+            child: const Text('Borrar Equipo'),
+          ),
+        ],
+      ),
+    );
+
+    if (!context.mounted) return;
+
+    if (option == 'promote' && nonAdminMembers.isNotEmpty) {
+      await _showPromoteMemberDialog(context, currentTeam, userProfile, nonAdminMembers);
+    } else if (option == 'delete') {
+      await _confirmDeleteTeam(context, currentTeam, userProfile);
+    }
+  }
+
+  Future<void> _showPromoteMemberDialog(
+    BuildContext context,
+    Team currentTeam,
+    UserProfile userProfile,
+    List<TeamMember> nonAdminMembers,
+  ) async {
+    final selectedMember = await showDialog<TeamMember>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Seleccionar nuevo administrador'),
+        content: SizedBox(
+          width: double.maxFinite,
+          child: ListView.builder(
+            shrinkWrap: true,
+            itemCount: nonAdminMembers.length,
+            itemBuilder: (context, index) {
+              final member = nonAdminMembers[index];
+              return ListTile(
+                leading: CircleAvatar(
+                  child: Text(member.userName[0].toUpperCase()),
+                ),
+                title: Text(member.userName),
+                subtitle: Text(member.userEmail),
+                onTap: () => Navigator.of(context).pop(member),
+              );
+            },
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(),
+            child: const Text('Cancelar'),
+          ),
+        ],
+      ),
+    );
+
+    if (selectedMember != null && context.mounted) {
+      try {
+        // Mostrar loading
+        showDialog(
+          context: context,
+          barrierDismissible: false,
+          builder: (context) => const AlertDialog(
+            content: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                CircularProgressIndicator(),
+                SizedBox(height: 16),
+                Text('Promoviendo a administrador...'),
+              ],
+            ),
+          ),
+        );
+
+        final firestoreService = FirestoreService();
+        
+        // Promover al nuevo admin
+        await firestoreService.updateMemberRole(
+          teamId: currentTeam.id,
+          userId: selectedMember.userId,
+          newRole: 'admin',
+        );
+
+        if (context.mounted) {
+          Navigator.of(context).pop(); // Cerrar loading
+          
+          // Ahora abandonar el equipo
+          await _executeLeaveTeam(context, currentTeam.id, userProfile.id, userProfile.nombreCompleto);
+        }
+      } catch (e) {
+        Logger.error('Error al abandonar equipo', error: e, tag: 'TEAM');
+        if (context.mounted) {
+          Navigator.of(context).pop(); // Cerrar loading
+          ErrorHandler.handleError(context, e, customMessage: 'Error al abandonar el equipo');
+        }
+      }
+    }
+  }
+
+  Future<void> _confirmDeleteTeam(
+    BuildContext context,
+    Team currentTeam,
+    UserProfile userProfile,
+  ) async {
+    final confirm = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('⚠️ Confirmar borrado'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              '¿Estás seguro que quieres borrar el equipo "${currentTeam.nombre}"?',
+              style: const TextStyle(fontWeight: FontWeight.bold),
+            ),
+            const SizedBox(height: 16),
+            const Text(
+              'Se eliminarán permanentemente:',
+              style: TextStyle(fontSize: 13),
+            ),
+            const SizedBox(height: 8),
+            const Text('• Todas las sanciones', style: TextStyle(fontSize: 13)),
+            const Text('• Todas las multas', style: TextStyle(fontSize: 13)),
+            const Text('• Todos los pagos', style: TextStyle(fontSize: 13)),
+            const Text('• Todos los jugadores temporales', style: TextStyle(fontSize: 13)),
+            const Text('• Todos los miembros', style: TextStyle(fontSize: 13)),
+            const SizedBox(height: 16),
+            const Text(
+              'Esta acción NO se puede deshacer.',
+              style: TextStyle(
+                color: Colors.red,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: const Text('Cancelar'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(true),
+            style: TextButton.styleFrom(foregroundColor: Colors.red),
+            child: const Text('Borrar Todo'),
+          ),
+        ],
+      ),
+    );
+
+    if (confirm == true && context.mounted) {
+      await _executeLeaveTeam(context, currentTeam.id, userProfile.id, userProfile.nombreCompleto);
+    }
+  }
+
+  Future<void> _executeLeaveTeam(
+    BuildContext context,
+    String teamId,
+    String userId,
+    String userName,
+  ) async {
+    try {
+      // Mostrar loading
+      showDialog(
+        context: context,
+        barrierDismissible: false,
+        builder: (context) => const AlertDialog(
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              CircularProgressIndicator(),
+              SizedBox(height: 16),
+              Text('Procesando...'),
+            ],
+          ),
+        ),
+      );
+
+      final firestoreService = FirestoreService();
+      await firestoreService.leaveTeam(
+        teamId: teamId,
+        userId: userId,
+        userName: userName,
+      );
+
+      if (context.mounted) {
+        Navigator.of(context).pop(); // Cerrar loading
+        final teamProvider = Provider.of<TeamProvider>(context, listen: false);
+        teamProvider.clearTeam();
+        Navigator.of(context).pushReplacement(
+          MaterialPageRoute(builder: (_) => const TeamSelectionScreen()),
+        );
+      }
+    } catch (e) {
+      Logger.error('Error al borrar equipo', error: e, tag: 'TEAM');
+      if (context.mounted) {
+        Navigator.of(context).pop(); // Cerrar loading
+        ErrorHandler.handleError(context, e, customMessage: 'Error al borrar el equipo');
+      }
+    }
+  }
+  
+  void _showInvitationCodeDialog(BuildContext context) {
+    final teamProvider = Provider.of<TeamProvider>(context, listen: false);
+    final firestoreService = FirestoreService();
+
+    if (teamProvider.currentTeam == null) return;
+
+    showDialog(
+      context: context,
+      builder: (context) => StreamBuilder<Team?>(
+        stream: firestoreService.db
+            .collection('teams')
+            .doc(teamProvider.currentTeam!.id)
+            .snapshots()
+            .map((doc) => doc.exists ? Team.fromFirestore(doc) : null),
+        builder: (context, snapshot) {
+          final team = snapshot.data ?? teamProvider.currentTeam;
+          
+          return AlertDialog(
+            title: const Text('Código de Invitación'),
+            content: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  team?.invitationCode ?? 'Cargando...',
+                  style: Theme.of(context).textTheme.headlineMedium?.copyWith(
+                        fontWeight: FontWeight.bold,
+                        letterSpacing: 4,
+                      ),
+                ),
+                const SizedBox(height: 16),
+                const Text(
+                  'Comparte este código con otros jugadores para que se unan al equipo.',
+                  textAlign: TextAlign.center,
+                ),
+              ],
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.of(context).pop(),
+                child: const Text('Cerrar'),
+              ),
+              TextButton(
+                onPressed: () async {
+                  try {
+                    await teamProvider.generateNewInvitationCode();
+                    if (context.mounted) {
+                      ErrorHandler.showSuccessSnackbar(context, 'Nuevo código generado');
+                    }
+                  } catch (e) {
+                    Logger.error('Error al generar código de invitación', error: e, tag: 'TEAM');
+                    if (context.mounted) {
+                      ErrorHandler.handleError(context, e, customMessage: 'Error al generar nuevo código');
+                    }
+                  }
+                },
+                child: const Text('Generar Nuevo'),
+              ),
+            ],
+          );
+        },
+      ),
+    );
+  }
+
+  Future<void> _exportSummary(BuildContext context) async {
+    final teamProvider = Provider.of<TeamProvider>(context, listen: false);
+    if (teamProvider.currentTeam == null) return;
+
+    try {
+      // Mostrar loading
+      showDialog(
+        context: context,
+        barrierDismissible: false,
+        builder: (context) => const AlertDialog(
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              CircularProgressIndicator(),
+              SizedBox(height: 16),
+              Text('Exportando resumen completo...'),
+            ],
+          ),
+        ),
+      );
+
+      final firestoreService = FirestoreService();
+
+      // Obtener todos los datos necesarios
+      final team = teamProvider.currentTeam!;
+      final fines = await firestoreService.getTeamFines(team.id).first;
+      final payments = await firestoreService.getTeamPayments(team.id).first;
+      final sanctions = await firestoreService.getTeamSanctions(team.id).first;
+      final members = await firestoreService.getTeamMembers(team.id).first;
+      final tempPlayers = await firestoreService.getTempPlayers(team.id).first;
+
+      // Exportar a Excel
+      await ExcelExportService.exportSummaryToExcel(
+        team: team,
+        fines: fines,
+        payments: payments,
+        sanctions: sanctions,
+        members: members,
+        tempPlayers: tempPlayers,
+      );
+
+      // Cerrar loading
+      if (context.mounted) Navigator.of(context).pop();
+
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Resumen exportado exitosamente a Excel'),
+            backgroundColor: Colors.green,
+          ),
+        );
+      }
+    } catch (e) {
+      Logger.error('Error al exportar resumen', error: e, tag: 'TEAM');
+      if (context.mounted) {
+        Navigator.of(context).pop(); // Cerrar loading
+        ErrorHandler.handleError(context, e, customMessage: 'Error al exportar el resumen');
+      }
+    }
+  }
+}
+
+class _SettingsSection extends StatelessWidget {
+  final String title;
+  final List<Widget> items;
+
+  const _SettingsSection({
+    required this.title,
+    required this.items,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+          child: Text(
+            title,
+            style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                  color: Theme.of(context).primaryColor,
+                  fontWeight: FontWeight.bold,
+                ),
+          ),
+        ),
+        Card(
+          margin: const EdgeInsets.only(bottom: 16),
+          child: Column(
+            children: items,
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _SettingsItem extends StatelessWidget {
+  final IconData icon;
+  final String title;
+  final VoidCallback onTap;
+  final Color? textColor;
+
+  const _SettingsItem({
+    required this.icon,
+    required this.title,
+    required this.onTap,
+    this.textColor,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return ListTile(
+      leading: Icon(icon, color: textColor),
+      title: Text(
+        title,
+        style: TextStyle(color: textColor),
+      ),
+      trailing: const Icon(Icons.chevron_right),
+      onTap: onTap,
+    );
+  }
+}
+
+// Las implementaciones completas están en archivos separados
+// Ver: sanctions_screen.dart y members_screen.dart

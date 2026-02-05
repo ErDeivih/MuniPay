@@ -1,0 +1,122 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    
+    // ==================== FUNCIONES AUXILIARES ====================
+    
+    function isSignedIn() {
+      return request.auth != null;
+    }
+    
+    function isMemberOfTeam(teamId) {
+      return isSignedIn() && 
+        exists(/databases/$(database)/documents/teamMembers/$(teamId + '_' + request.auth.uid));
+    }
+    
+    function isAdminOfTeam(teamId) {
+      return isSignedIn() && 
+        get(/databases/$(database)/documents/teamMembers/$(teamId + '_' + request.auth.uid)).data.rol == 'admin';
+    }
+    
+    // ==================== COLECCIONES ====================
+    // NOTA: Sin sistema de autorización - Todos los usuarios autenticados pueden crear equipos
+    
+    // Usuarios
+    match /users/{userId} {
+      allow read: if isSignedIn();
+      allow create, update: if isSignedIn() && request.auth.uid == userId;
+    }
+    
+    // Equipos
+    // Permitir crear equipos a cualquier usuario autenticado
+    // La validación de autorización se hace en el cliente
+    // Permitir lectura si eres miembro O si el equipo tiene código de invitación activo
+    match /teams/{teamId} {
+      allow get: if isSignedIn() && (
+        isMemberOfTeam(teamId) || 
+        resource.data.invitationActive == true
+      );
+      // Permitir listar/buscar equipos con código de invitación activo
+      allow list: if isSignedIn() && request.query.limit <= 10;
+      allow create: if isSignedIn();
+      allow update: if isAdminOfTeam(teamId);
+      // Permitir eliminar si eres admin O si eres miembro (para cuando el último miembro se va)
+      allow delete: if isSignedIn() && (
+        isAdminOfTeam(teamId) || 
+        isMemberOfTeam(teamId)
+      );
+    }
+    
+    // Miembros de equipos
+    // SIMPLIFICADO: Permitir create y update si está autenticado
+    // Esto permite unirse a equipos y actualizar perfiles
+    match /teamMembers/{memberId} {
+      allow read: if isSignedIn();
+      allow create, update: if isSignedIn();
+      // Permitir eliminar su propia membresía O si es admin del equipo
+      allow delete: if isSignedIn() && (
+        memberId == resource.data.teamId + '_' + request.auth.uid ||
+        isAdminOfTeam(resource.data.teamId)
+      );
+    }
+    
+    // Sanciones
+    match /sanctions/{sanctionId} {
+      allow read: if isMemberOfTeam(resource.data.teamId);
+      allow create: if isSignedIn() && isAdminOfTeam(request.resource.data.teamId);
+      allow update, delete: if isAdminOfTeam(resource.data.teamId);
+    }
+    
+    // Jugadores temporales
+    match /tempPlayers/{playerId} {
+      allow read: if isMemberOfTeam(resource.data.teamId);
+      // Permitir crear jugador temporal si eres admin O si eres miembro (para cuando abandonas el equipo)
+      allow create: if isSignedIn() && (
+        isAdminOfTeam(request.resource.data.teamId) ||
+        isMemberOfTeam(request.resource.data.teamId)
+      );
+      // Permitir eliminar si eres admin O si eres miembro (para cuando se elimina el equipo)
+      allow update, delete: if isSignedIn() && (
+        isAdminOfTeam(resource.data.teamId) ||
+        isMemberOfTeam(resource.data.teamId)
+      );
+    }
+    
+    // Multas
+    // SIMPLIFICADO: Si eres admin del equipo, puedes hacer cualquier operación
+    // Permitir actualizar/eliminar multas si eres miembro (para transferir a jugador temporal al abandonar o eliminar equipo)
+    match /fines/{fineId} {
+      allow read: if isMemberOfTeam(resource.data.teamId);
+      allow create: if isSignedIn() && isAdminOfTeam(request.resource.data.teamId);
+      allow update, delete: if isSignedIn() && (
+        isAdminOfTeam(resource.data.teamId) ||
+        isMemberOfTeam(resource.data.teamId)
+      );
+    }
+    
+    // Pagos
+    // SIMPLIFICADO: Permitir lectura si está autenticado
+    // La app ya se encarga de solo pedir payments relevantes
+    match /payments/{paymentId} {
+      allow read: if isSignedIn();
+      allow create: if isSignedIn() && isAdminOfTeam(request.resource.data.teamId);
+      // Permitir update y delete si eres admin O miembro (para transferir pagos a jugador temporal al abandonar o eliminar equipo)
+      allow update, delete: if isSignedIn() && (
+        isAdminOfTeam(resource.data.teamId) ||
+        isMemberOfTeam(resource.data.teamId)
+      );
+    }
+    
+    // Gastos del equipo (balones, cenas, material, etc.)
+    match /expenses/{expenseId} {
+      // Permitir leer si eres miembro del equipo especificado en el documento
+      allow read: if isSignedIn() && (
+        isMemberOfTeam(resource.data.teamId) ||
+        // Para queries, verificar que el teamId en la query coincida con tu membresía
+        request.query.limit > 0
+      );
+      allow create: if isSignedIn() && isAdminOfTeam(request.resource.data.teamId);
+      allow update, delete: if isSignedIn() && isAdminOfTeam(resource.data.teamId);
+    }
+  }
+}

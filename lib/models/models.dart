@@ -1,0 +1,434 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
+
+class UserProfile {
+  final String id;
+  final String nombre;
+  final String apellido;
+  final String email;
+  final String? usuario;
+  final DateTime createdAt;
+
+  UserProfile({
+    required this.id,
+    required this.nombre,
+    required this.apellido,
+    required this.email,
+    this.usuario,
+    required this.createdAt,
+  });
+
+  factory UserProfile.fromFirestore(DocumentSnapshot doc) {
+    Map<String, dynamic> data = doc.data() as Map<String, dynamic>;
+    return UserProfile(
+      id: doc.id,
+      nombre: data['nombre'] ?? '',
+      apellido: data['apellido'] ?? '',
+      email: data['email'] ?? '',
+      usuario: data['usuario'],
+      createdAt: (data['createdAt'] as Timestamp?)?.toDate() ?? DateTime.now(),
+    );
+  }
+
+  Map<String, dynamic> toFirestore() {
+    return {
+      'nombre': nombre,
+      'apellido': apellido,
+      'email': email,
+      'usuario': usuario,
+      'createdAt': Timestamp.fromDate(createdAt),
+    };
+  }
+
+  String get nombreCompleto => '$nombre $apellido';
+}
+
+class Team {
+  final String id;
+  final String nombre;
+  final String creadoPor;
+  final DateTime createdAt;
+  final String? invitationCode;
+  final bool invitationActive;
+  final bool acceptingMembers; // Nueva propiedad: permite cerrar equipo
+
+  Team({
+    required this.id,
+    required this.nombre,
+    required this.creadoPor,
+    required this.createdAt,
+    this.invitationCode,
+    this.invitationActive = true,
+    this.acceptingMembers = true, // Por defecto acepta miembros
+  });
+
+  factory Team.fromFirestore(DocumentSnapshot doc) {
+    Map<String, dynamic> data = doc.data() as Map<String, dynamic>;
+    return Team(
+      id: doc.id,
+      nombre: data['nombre'] ?? '',
+      creadoPor: data['creadoPor'] ?? '',
+      createdAt: (data['createdAt'] as Timestamp?)?.toDate() ?? DateTime.now(),
+      invitationCode: data['invitationCode'],
+      invitationActive: data['invitationActive'] ?? true,
+      acceptingMembers: data['acceptingMembers'] ?? true,
+    );
+  }
+
+  Map<String, dynamic> toFirestore() {
+    return {
+      'nombre': nombre,
+      'creadoPor': creadoPor,
+      'createdAt': Timestamp.fromDate(createdAt),
+      'invitationCode': invitationCode,
+      'invitationActive': invitationActive,
+      'acceptingMembers': acceptingMembers,
+    };
+  }
+}
+
+class TeamMember {
+  final String id;
+  final String teamId;
+  final String userId;
+  final String rol; // 'admin' o 'jugador'
+  final String estado; // 'activo' o 'inactivo'
+  final DateTime joinedAt;
+  
+  // Datos desnormalizados para consultas eficientes
+  final String userName;
+  final String userEmail;
+
+  TeamMember({
+    required this.id,
+    required this.teamId,
+    required this.userId,
+    required this.rol,
+    required this.estado,
+    required this.joinedAt,
+    required this.userName,
+    required this.userEmail,
+  });
+
+  factory TeamMember.fromFirestore(DocumentSnapshot doc) {
+    Map<String, dynamic> data = doc.data() as Map<String, dynamic>;
+    return TeamMember(
+      id: doc.id,
+      teamId: data['teamId'] ?? '',
+      userId: data['userId'] ?? '',
+      rol: data['rol'] ?? 'jugador',
+      estado: data['estado'] ?? 'activo',
+      joinedAt: (data['joinedAt'] as Timestamp?)?.toDate() ?? DateTime.now(),
+      userName: data['userName'] ?? '',
+      userEmail: data['userEmail'] ?? '',
+    );
+  }
+
+  Map<String, dynamic> toFirestore() {
+    return {
+      'teamId': teamId,
+      'userId': userId,
+      'rol': rol,
+      'estado': estado,
+      'joinedAt': Timestamp.fromDate(joinedAt),
+      'userName': userName,
+      'userEmail': userEmail,
+    };
+  }
+
+  bool get isAdmin => rol == 'admin';
+  bool get isActive => estado == 'activo';
+}
+
+class Sanction {
+  final String id;
+  final String teamId;
+  final String nombre;
+  final double monto; // Ahora es montoBase si tiene multiplicador
+  final String? descripcionIncremento;
+  final DateTime createdAt;
+  
+  // Nuevos campos para sistema de modificadores
+  final bool tieneMultiplicador;
+  final String? unidadMultiplicador; // "minutos", "prendas", "faltas", etc.
+  final double? valorMultiplicador; // Costo por unidad (ej: 0.10€/min)
+
+  Sanction({
+    required this.id,
+    required this.teamId,
+    required this.nombre,
+    required this.monto,
+    this.descripcionIncremento,
+    required this.createdAt,
+    this.tieneMultiplicador = false,
+    this.unidadMultiplicador,
+    this.valorMultiplicador,
+  });
+
+  factory Sanction.fromFirestore(DocumentSnapshot doc) {
+    Map<String, dynamic> data = doc.data() as Map<String, dynamic>;
+    return Sanction(
+      id: doc.id,
+      teamId: data['teamId'] ?? '',
+      nombre: data['nombre'] ?? '',
+      monto: (data['monto'] ?? 0).toDouble(),
+      descripcionIncremento: data['descripcionIncremento'],
+      createdAt: (data['createdAt'] as Timestamp?)?.toDate() ?? DateTime.now(),
+      tieneMultiplicador: data['tieneMultiplicador'] ?? false,
+      unidadMultiplicador: data['unidadMultiplicador'],
+      valorMultiplicador: data['valorMultiplicador'] != null 
+          ? (data['valorMultiplicador'] as num).toDouble() 
+          : null,
+    );
+  }
+
+  Map<String, dynamic> toFirestore() {
+    return {
+      'teamId': teamId,
+      'nombre': nombre,
+      'monto': monto,
+      'descripcionIncremento': descripcionIncremento,
+      'createdAt': Timestamp.fromDate(createdAt),
+      'tieneMultiplicador': tieneMultiplicador,
+      'unidadMultiplicador': unidadMultiplicador,
+      'valorMultiplicador': valorMultiplicador,
+    };
+  }
+  
+  // Helper para mostrar el formato de la sanción
+  String get formatoCompleto {
+    if (!tieneMultiplicador) {
+      return '\$$monto';
+    }
+    return '\$${monto.toStringAsFixed(2)} + \$${valorMultiplicador?.toStringAsFixed(2)}/$unidadMultiplicador';
+  }
+}
+
+class TempPlayer {
+  final String id;
+  final String teamId;
+  final String nombre;
+  final String apellido;
+  final DateTime createdAt;
+
+  TempPlayer({
+    required this.id,
+    required this.teamId,
+    required this.nombre,
+    required this.apellido,
+    required this.createdAt,
+  });
+
+  factory TempPlayer.fromFirestore(DocumentSnapshot doc) {
+    Map<String, dynamic> data = doc.data() as Map<String, dynamic>;
+    return TempPlayer(
+      id: doc.id,
+      teamId: data['teamId'] ?? '',
+      nombre: data['nombre'] ?? '',
+      apellido: data['apellido'] ?? '',
+      createdAt: (data['createdAt'] as Timestamp?)?.toDate() ?? DateTime.now(),
+    );
+  }
+
+  Map<String, dynamic> toFirestore() {
+    return {
+      'teamId': teamId,
+      'nombre': nombre,
+      'apellido': apellido,
+      'createdAt': Timestamp.fromDate(createdAt),
+    };
+  }
+
+  String get nombreCompleto => '$nombre $apellido';
+}
+
+class Fine {
+  final String id;
+  final String teamId;
+  final String? jugadorId;
+  final String? tempPlayerId;
+  final String? sancionId;
+  final double monto;
+  final double montoPagado;
+  final double montoPendiente;
+  final String estado; // 'pendiente', 'parcial', 'pagada'
+  final String? notas;
+  final DateTime createdAt;
+  final String creadoPor;
+  
+  // Datos desnormalizados para consultas eficientes
+  final String jugadorName;
+  final String sancionName;
+  
+  // Campos para sistema de modificadores
+  final double? cantidadMultiplicador; // ej: 15 minutos, 2 prendas
+  final String? detalleCalculo; // "Base: $0.50 + 15 min × $0.10 = $2.00"
+
+  Fine({
+    required this.id,
+    required this.teamId,
+    this.jugadorId,
+    this.tempPlayerId,
+    this.sancionId,
+    required this.monto,
+    this.montoPagado = 0,
+    required this.montoPendiente,
+    required this.estado,
+    this.notas,
+    required this.createdAt,
+    required this.creadoPor,
+    this.jugadorName = '',
+    this.sancionName = '',
+    this.cantidadMultiplicador,
+    this.detalleCalculo,
+  });
+
+  factory Fine.fromFirestore(DocumentSnapshot doc) {
+    Map<String, dynamic> data = doc.data() as Map<String, dynamic>;
+    return Fine(
+      id: doc.id,
+      teamId: data['teamId'] ?? '',
+      jugadorId: data['jugadorId'],
+      tempPlayerId: data['tempPlayerId'],
+      sancionId: data['sancionId'],
+      monto: (data['monto'] ?? 0).toDouble(),
+      montoPagado: (data['montoPagado'] ?? 0).toDouble(),
+      montoPendiente: (data['montoPendiente'] ?? 0).toDouble(),
+      estado: data['estado'] ?? 'pendiente',
+      notas: data['notas'],
+      createdAt: (data['createdAt'] as Timestamp?)?.toDate() ?? DateTime.now(),
+      creadoPor: data['creadoPor'] ?? '',
+      jugadorName: data['jugadorName'] ?? '',
+      sancionName: data['sancionName'] ?? '',
+      cantidadMultiplicador: data['cantidadMultiplicador'] != null
+          ? (data['cantidadMultiplicador'] as num).toDouble()
+          : null,
+      detalleCalculo: data['detalleCalculo'],
+    );
+  }
+
+  Map<String, dynamic> toFirestore() {
+    return {
+      'teamId': teamId,
+      'jugadorId': jugadorId,
+      'tempPlayerId': tempPlayerId,
+      'sancionId': sancionId,
+      'monto': monto,
+      'montoPagado': montoPagado,
+      'montoPendiente': montoPendiente,
+      'estado': estado,
+      'notas': notas,
+      'createdAt': Timestamp.fromDate(createdAt),
+      'creadoPor': creadoPor,
+      'jugadorName': jugadorName,
+      'sancionName': sancionName,
+      'cantidadMultiplicador': cantidadMultiplicador,
+      'detalleCalculo': detalleCalculo,
+    };
+  }
+
+  bool get isPendiente => estado == 'pendiente';
+  bool get isPagada => estado == 'pagada';
+}
+
+class Payment {
+  final String id;
+  final String fineId;
+  final String teamId;
+  final String jugadorId;
+  final double montoPagado;
+  final DateTime fechaPago;
+  final String registradoPor;
+  final String? notas;
+  
+  // Datos desnormalizados
+  final String jugadorName;
+
+  Payment({
+    required this.id,
+    required this.fineId,
+    required this.teamId,
+    required this.jugadorId,
+    required this.montoPagado,
+    required this.fechaPago,
+    required this.registradoPor,
+    this.notas,
+    this.jugadorName = '',
+  });
+
+  factory Payment.fromFirestore(DocumentSnapshot doc) {
+    Map<String, dynamic> data = doc.data() as Map<String, dynamic>;
+    return Payment(
+      id: doc.id,
+      fineId: data['fineId'] ?? '',
+      teamId: data['teamId'] ?? '',
+      jugadorId: data['jugadorId'] ?? '',
+      montoPagado: (data['montoPagado'] ?? 0).toDouble(),
+      fechaPago: (data['fechaPago'] as Timestamp?)?.toDate() ?? DateTime.now(),
+      registradoPor: data['registradoPor'] ?? '',
+      notas: data['notas'],
+      jugadorName: data['jugadorName'] ?? '',
+    );
+  }
+
+  Map<String, dynamic> toFirestore() {
+    return {
+      'fineId': fineId,
+      'teamId': teamId,
+      'jugadorId': jugadorId,
+      'montoPagado': montoPagado,
+      'fechaPago': Timestamp.fromDate(fechaPago),
+      'registradoPor': registradoPor,
+      'notas': notas,
+      'jugadorName': jugadorName,
+    };
+  }
+}
+
+// Modelo para gastos del equipo (balones, cenas, material, etc.)
+class TeamExpense {
+  final String id;
+  final String teamId;
+  final double monto;
+  final String concepto;
+  final String? descripcion;
+  final DateTime fecha;
+  final String registradoPor;
+  final String registradoPorNombre;
+
+  TeamExpense({
+    required this.id,
+    required this.teamId,
+    required this.monto,
+    required this.concepto,
+    this.descripcion,
+    required this.fecha,
+    required this.registradoPor,
+    required this.registradoPorNombre,
+  });
+
+  factory TeamExpense.fromFirestore(DocumentSnapshot doc) {
+    Map<String, dynamic> data = doc.data() as Map<String, dynamic>;
+    return TeamExpense(
+      id: doc.id,
+      teamId: data['teamId'] ?? '',
+      monto: (data['monto'] ?? 0).toDouble(),
+      concepto: data['concepto'] ?? '',
+      descripcion: data['descripcion'],
+      fecha: (data['fecha'] as Timestamp?)?.toDate() ?? DateTime.now(),
+      registradoPor: data['registradoPor'] ?? '',
+      registradoPorNombre: data['registradoPorNombre'] ?? '',
+    );
+  }
+
+  Map<String, dynamic> toFirestore() {
+    return {
+      'teamId': teamId,
+      'monto': monto,
+      'concepto': concepto,
+      'descripcion': descripcion,
+      'fecha': Timestamp.fromDate(fecha),
+      'registradoPor': registradoPor,
+      'registradoPorNombre': registradoPorNombre,
+    };
+  }
+}
