@@ -73,7 +73,7 @@ class AuthService {
   }
 
   // Inicio de sesión con Google
-  Future<UserCredential> signInWithGoogle() async {
+  Future<void> signInWithGoogle() async {
     try {
       Logger.auth('Iniciando Google Sign-In...');
       
@@ -83,12 +83,9 @@ class AuthService {
         GoogleAuthProvider googleProvider = GoogleAuthProvider();
         googleProvider.setCustomParameters({'prompt': 'select_account'});
         
-        // Usar redirect en vez de popup para evitar COOP issues
+        // Iniciar el redirect - la sesión se completará cuando vuelva
         await _auth.signInWithRedirect(googleProvider);
-        
-        // El resultado se obtendrá en la próxima carga
-        // Retornar un UserCredential vacío (se manejará en getRedirectResult)
-        throw Exception('Redirigiendo a Google...');
+        // No retorna nada - el redirect ya está en proceso
       } else {
         // En móvil, usar google_sign_in
         Logger.auth('Plataforma móvil detectada, usando google_sign_in');
@@ -117,8 +114,6 @@ class AuthService {
 
         // Verificar si el perfil existe, si no, crearlo
         await _createProfileIfNeeded(userCredential);
-        
-        return userCredential;
       }
     } catch (e) {
       Logger.error('Error en Google Sign-In', error: e, tag: 'AUTH');
@@ -147,17 +142,22 @@ class AuthService {
   }
 
   // Obtener resultado del redirect (para Web)
-  Future<UserCredential?> getRedirectResult() async {
+  Future<void> checkAndHandleRedirect() async {
+    if (!kIsWeb) return;
+    
     try {
+      Logger.auth('Verificando resultado de redirect...');
       final result = await _auth.getRedirectResult();
+      
       if (result.user != null) {
-        Logger.auth('Usuario autenticado desde redirect: ${result.user?.uid}');
+        Logger.auth('✅ Usuario autenticado desde redirect: ${result.user?.uid}');
+        Logger.auth('Email: ${result.user?.email}');
         await _createProfileIfNeeded(result);
+      } else {
+        Logger.auth('No hay resultado de redirect pendiente');
       }
-      return result;
     } catch (e) {
       Logger.error('Error obteniendo resultado de redirect', error: e, tag: 'AUTH');
-      return null;
     }
   }
 

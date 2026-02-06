@@ -19,18 +19,16 @@ class AuthProvider with ChangeNotifier {
   bool get isEmailVerified => _user?.emailVerified ?? false;
 
   AuthProvider() {
-    _initAuth();
     _checkRedirectResult();
+    _initAuth();
   }
 
   // Verificar resultado del redirect de Google en Web
   Future<void> _checkRedirectResult() async {
     if (kIsWeb) {
       try {
-        final result = await _authService.getRedirectResult();
-        if (result?.user != null) {
-          Logger.auth('Usuario autenticado desde redirect: ${result!.user!.uid}');
-        }
+        Logger.auth('🔍 Verificando redirect de Google...');
+        await _authService.checkAndHandleRedirect();
       } catch (e) {
         Logger.error('Error verificando redirect result', error: e, tag: 'AUTH');
       }
