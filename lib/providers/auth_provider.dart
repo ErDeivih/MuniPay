@@ -23,16 +23,6 @@ class AuthProvider with ChangeNotifier {
   }
 
   void _initAuth() async {
-    // En web, primero verificar si hay un redirect pendiente
-    if (kIsWeb) {
-      try {
-        Logger.auth('🔍 Verificando redirect de Google...');
-        await _authService.checkAndHandleRedirect();
-      } catch (e) {
-        Logger.error('Error verificando redirect', error: e, tag: 'AUTH');
-      }
-    }
-    
     // Obtener el usuario actual inmediatamente
     _user = _authService.currentUser;
     if (_user != null) {
@@ -47,7 +37,9 @@ class AuthProvider with ChangeNotifier {
     
     // Escuchar cambios de autenticación
     _authService.authStateChanges.listen((User? user) async {
-      Logger.auth('Cambio de estado de auth - Usuario: ${user?.uid}');
+      Logger.auth('🔔 Cambio de estado de auth - Usuario: ${user?.uid ?? "null"}');
+      Logger.auth('   Email: ${user?.email ?? "ninguno"}');
+      Logger.auth('   Provider: ${user?.providerData.map((p) => p.providerId).join(", ") ?? "ninguno"}');
       
       _user = user;
       if (user != null) {

@@ -3,7 +3,7 @@ import 'package:provider/provider.dart';
 import '../providers/auth_provider.dart';
 import '../providers/team_provider.dart';
 import '../services/firestore_service.dart';
-import '../services/excel_export_service.dart';
+import '../services/backup_service.dart';
 // import '../widgets/common_widgets.dart'; // Removed unused import
 import '../models/models.dart';
 import '../utils/error_handler.dart';
@@ -614,48 +614,49 @@ class SettingsScreen extends StatelessWidget {
             children: [
               CircularProgressIndicator(),
               SizedBox(height: 16),
-              Text('Exportando resumen completo...'),
+              Text('Exportando backup completo...'),
+              SizedBox(height: 8),
+              Text(
+                'Esto puede tardar un momento',
+                style: TextStyle(fontSize: 12, color: Colors.grey),
+              ),
             ],
           ),
         ),
       );
 
-      final firestoreService = FirestoreService();
-
-      // Obtener todos los datos necesarios
+      final backupService = BackupService();
       final team = teamProvider.currentTeam!;
-      final fines = await firestoreService.getTeamFines(team.id).first;
-      final payments = await firestoreService.getTeamPayments(team.id).first;
-      final sanctions = await firestoreService.getTeamSanctions(team.id).first;
-      final members = await firestoreService.getTeamMembers(team.id).first;
-      final tempPlayers = await firestoreService.getTempPlayers(team.id).first;
-
-      // Exportar a Excel
-      await ExcelExportService.exportSummaryToExcel(
-        team: team,
-        fines: fines,
-        payments: payments,
-        sanctions: sanctions,
-        members: members,
-        tempPlayers: tempPlayers,
-      );
+      
+      // Generar backup completo
+      final fileName = await backupService.exportarBackupCompleto(team.id);
 
       // Cerrar loading
       if (context.mounted) Navigator.of(context).pop();
 
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Resumen exportado exitosamente a Excel'),
+          SnackBar(
+            content: Text('✅ Backup exportado: $fileName'),
             backgroundColor: Colors.green,
+            duration: const Duration(seconds: 4),
+            action: SnackBarAction(
+              label: 'OK',
+              textColor: Colors.white,
+              onPressed: () {},
+            ),
           ),
         );
       }
     } catch (e) {
-      Logger.error('Error al exportar resumen', error: e, tag: 'TEAM');
+      Logger.error('Error al exportar backup', error: e, tag: 'BACKUP');
       if (context.mounted) {
         Navigator.of(context).pop(); // Cerrar loading
-        ErrorHandler.handleError(context, e, customMessage: 'Error al exportar el resumen');
+        ErrorHandler.handleError(
+          context,
+          e,
+          customMessage: 'Error al exportar el backup completo',
+        );
       }
     }
   }

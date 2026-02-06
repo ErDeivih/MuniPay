@@ -73,19 +73,29 @@ class AuthService {
   }
 
   // Inicio de sesión con Google
-  Future<void> signInWithGoogle() async {
+  Future<UserCredential?> signInWithGoogle() async {
     try {
       Logger.auth('Iniciando Google Sign-In...');
       
       if (kIsWeb) {
-        // En Web, usar redirect para evitar problemas de COOP
-        Logger.auth('Plataforma Web detectada, usando redirect de Firebase');
+        // En Web, usar popup (los warnings de COOP son solo advertencias)
+        Logger.auth('🌐 Plataforma Web detectada, usando popup de Firebase');
         GoogleAuthProvider googleProvider = GoogleAuthProvider();
         googleProvider.setCustomParameters({'prompt': 'select_account'});
         
-        // Iniciar el redirect - la sesión se completará cuando vuelva
-        await _auth.signInWithRedirect(googleProvider);
-        // No retorna nada - el redirect ya está en proceso
+        Logger.auth('🔓 Abriendo popup de Google...');
+        final userCredential = await _auth.signInWithPopup(googleProvider);
+        
+        Logger.auth('✅ Popup cerrado - Usuario: ${userCredential.user?.uid}');
+        Logger.auth('📧 Email: ${userCredential.user?.email}');
+        Logger.auth('🆔 Display Name: ${userCredential.user?.displayName}');
+        
+        if (userCredential.user != null) {
+          await _createProfileIfNeeded(userCredential);
+          Logger.auth('🎉 Perfil verificado/creado correctamente');
+        }
+        
+        return userCredential;
       } else {
         // En móvil, usar google_sign_in
         Logger.auth('Plataforma móvil detectada, usando google_sign_in');
@@ -94,7 +104,7 @@ class AuthService {
         
         if (googleUser == null) {
           Logger.auth('Usuario canceló Google Sign-In');
-          throw Exception('Inicio de sesión cancelado');
+          return null;
         }
 
         Logger.auth('Usuario de Google obtenido: ${googleUser.email}');
@@ -112,8 +122,8 @@ class AuthService {
         
         Logger.auth('Usuario autenticado en Firebase: ${userCredential.user?.uid}');
 
-        // Verificar si el perfil existe, si no, crearlo
         await _createProfileIfNeeded(userCredential);
+        return userCredential;
       }
     } catch (e) {
       Logger.error('Error en Google Sign-In', error: e, tag: 'AUTH');
