@@ -42,7 +42,7 @@ class _TeamSelectionScreenState extends State<TeamSelectionScreen> {
             onPressed: () async {
               await authProvider.signOut();
               if (context.mounted) {
-                Navigator.of(context).pushReplacementNamed('/');
+                Navigator.of(context).pushNamedAndRemoveUntil('/', (route) => false);
               }
             },
           ),

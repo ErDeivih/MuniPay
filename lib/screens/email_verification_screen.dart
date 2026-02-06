@@ -118,7 +118,12 @@ class _EmailVerificationScreenState extends State<EmailVerificationScreen> {
               title: const Text('Verificar Email'),
               actions: [
                 TextButton(
-                  onPressed: () => FirebaseAuth.instance.signOut(),
+                  onPressed: () async {
+                    await FirebaseAuth.instance.signOut();
+                    if (context.mounted) {
+                      Navigator.of(context).pushNamedAndRemoveUntil('/', (route) => false);
+                    }
+                  },
                   child: const Text(
                     'Cerrar sesión',
                     style: TextStyle(color: Colors.white),
