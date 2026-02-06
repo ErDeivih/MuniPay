@@ -77,14 +77,18 @@ class AuthService {
     try {
       Logger.auth('Iniciando Google Sign-In...');
       
-      UserCredential userCredential;
-      
       if (kIsWeb) {
-        // En Web, usar el popup nativo de Firebase
-        Logger.auth('Plataforma Web detectada, usando popup de Firebase');
+        // En Web, usar redirect para evitar problemas de COOP
+        Logger.auth('Plataforma Web detectada, usando redirect de Firebase');
         GoogleAuthProvider googleProvider = GoogleAuthProvider();
         googleProvider.setCustomParameters({'prompt': 'select_account'});
-        userCredential = await _auth.signInWithPopup(googleProvider);
+        
+        // Usar redirect en vez de popup para evitar COOP issues
+        await _auth.signInWithRedirect(googleProvider);
+        
+        // El resultado se obtendrá en la próxima carga
+        // Retornar un UserCredential vacío (se manejará en getRedirectResult)
+        throw Exception('Redirigiendo a Google...');
       } else {
         // En móvil, usar google_sign_in
         Logger.auth('Plataforma móvil detectada, usando google_sign_in');
@@ -107,33 +111,53 @@ class AuthService {
           idToken: googleAuth.idToken,
         );
 
-        userCredential = await _auth.signInWithCredential(credential);
+        final userCredential = await _auth.signInWithCredential(credential);
+        
+        Logger.auth('Usuario autenticado en Firebase: ${userCredential.user?.uid}');
+
+        // Verificar si el perfil existe, si no, crearlo
+        await _createProfileIfNeeded(userCredential);
+        
+        return userCredential;
       }
-
-      Logger.auth('Usuario autenticado en Firebase: ${userCredential.user?.uid}');
-
-      // Verificar si el perfil existe, si no, crearlo
-      final userDoc = await _firestore.collection('users').doc(userCredential.user!.uid).get();
-      
-      if (!userDoc.exists) {
-        Logger.auth('Creando perfil para nuevo usuario de Google');
-        final displayName = userCredential.user?.displayName ?? '';
-        final displayNameParts = displayName.split(' ');
-        await _firestore.collection('users').doc(userCredential.user!.uid).set({
-          'nombre': displayNameParts.isNotEmpty ? displayNameParts[0] : '',
-          'apellido': displayNameParts.length > 1 ? displayNameParts.sublist(1).join(' ') : '',
-          'email': userCredential.user?.email ?? '',
-          'usuario': null,
-          'createdAt': FieldValue.serverTimestamp(),
-          'authProvider': 'google',
-        });
-        Logger.auth('Perfil creado exitosamente');
-      }
-
-      return userCredential;
     } catch (e) {
       Logger.error('Error en Google Sign-In', error: e, tag: 'AUTH');
       rethrow;
+    }
+  }
+
+  // Verificar y crear perfil si es necesario
+  Future<void> _createProfileIfNeeded(UserCredential userCredential) async {
+    final userDoc = await _firestore.collection('users').doc(userCredential.user!.uid).get();
+    
+    if (!userDoc.exists) {
+      Logger.auth('Creando perfil para nuevo usuario de Google');
+      final displayName = userCredential.user?.displayName ?? '';
+      final displayNameParts = displayName.split(' ');
+      await _firestore.collection('users').doc(userCredential.user!.uid).set({
+        'nombre': displayNameParts.isNotEmpty ? displayNameParts[0] : '',
+        'apellido': displayNameParts.length > 1 ? displayNameParts.sublist(1).join(' ') : '',
+        'email': userCredential.user?.email ?? '',
+        'usuario': null,
+        'createdAt': FieldValue.serverTimestamp(),
+        'authProvider': 'google',
+      });
+      Logger.auth('Perfil creado exitosamente');
+    }
+  }
+
+  // Obtener resultado del redirect (para Web)
+  Future<UserCredential?> getRedirectResult() async {
+    try {
+      final result = await _auth.getRedirectResult();
+      if (result.user != null) {
+        Logger.auth('Usuario autenticado desde redirect: ${result.user?.uid}');
+        await _createProfileIfNeeded(result);
+      }
+      return result;
+    } catch (e) {
+      Logger.error('Error obteniendo resultado de redirect', error: e, tag: 'AUTH');
+      return null;
     }
   }
 

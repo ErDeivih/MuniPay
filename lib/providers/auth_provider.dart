@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import '../models/models.dart';
 import '../services/auth_service.dart';
 import '../utils/logger.dart';
@@ -19,6 +20,21 @@ class AuthProvider with ChangeNotifier {
 
   AuthProvider() {
     _initAuth();
+    _checkRedirectResult();
+  }
+
+  // Verificar resultado del redirect de Google en Web
+  Future<void> _checkRedirectResult() async {
+    if (kIsWeb) {
+      try {
+        final result = await _authService.getRedirectResult();
+        if (result?.user != null) {
+          Logger.auth('Usuario autenticado desde redirect: ${result!.user!.uid}');
+        }
+      } catch (e) {
+        Logger.error('Error verificando redirect result', error: e, tag: 'AUTH');
+      }
+    }
   }
 
   void _initAuth() {
