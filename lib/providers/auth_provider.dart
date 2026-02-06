@@ -19,29 +19,30 @@ class AuthProvider with ChangeNotifier {
   bool get isEmailVerified => _user?.emailVerified ?? false;
 
   AuthProvider() {
-    _checkRedirectResult();
     _initAuth();
   }
 
-  // Verificar resultado del redirect de Google en Web
-  Future<void> _checkRedirectResult() async {
+  void _initAuth() async {
+    // En web, primero verificar si hay un redirect pendiente
     if (kIsWeb) {
       try {
         Logger.auth('🔍 Verificando redirect de Google...');
         await _authService.checkAndHandleRedirect();
       } catch (e) {
-        Logger.error('Error verificando redirect result', error: e, tag: 'AUTH');
+        Logger.error('Error verificando redirect', error: e, tag: 'AUTH');
       }
     }
-  }
-
-  void _initAuth() {
+    
     // Obtener el usuario actual inmediatamente
     _user = _authService.currentUser;
     if (_user != null) {
       Logger.auth('Usuario ya autenticado: ${_user!.uid}');
       Logger.debug('Email verificado: ${_user!.emailVerified}', 'AUTH');
       _loadUserProfile(_user!.uid);
+    } else {
+      // Si no hay usuario actual, marcar como no cargando
+      _isLoading = false;
+      notifyListeners();
     }
     
     // Escuchar cambios de autenticación
