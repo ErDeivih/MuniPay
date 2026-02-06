@@ -79,6 +79,33 @@ class _AuthScreenState extends State<AuthScreen> {
     }
   }
 
+  Future<void> _signInWithGoogle() async {
+    setState(() => _isLoading = true);
+
+    try {
+      final authProvider = Provider.of<AuthProvider>(context, listen: false);
+      await authProvider.signInWithGoogle();
+
+      if (mounted) {
+        Navigator.of(context).pushReplacement(
+          MaterialPageRoute(builder: (_) => const TeamSelectionScreen()),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        ErrorHandler.handleError(
+          context, 
+          e,
+          customMessage: 'Error al iniciar sesión con Google',
+        );
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _isLoading = false);
+      }
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -186,6 +213,40 @@ class _AuthScreenState extends State<AuthScreen> {
                     text: _isLogin ? 'Iniciar Sesión' : 'Registrarse',
                     onPressed: _submit,
                     isLoading: _isLoading,
+                  ),
+                  const SizedBox(height: 16),
+                  
+                  // Divider con "O"
+                  Row(
+                    children: [
+                      const Expanded(child: Divider()),
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 16),
+                        child: Text(
+                          'O',
+                          style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                            color: Colors.grey,
+                          ),
+                        ),
+                      ),
+                      const Expanded(child: Divider()),
+                    ],
+                  ),
+                  const SizedBox(height: 16),
+                  
+                  // Botón de Google Sign-In
+                  OutlinedButton.icon(
+                    onPressed: _isLoading ? null : _signInWithGoogle,
+                    icon: Image.asset(
+                      'assets/google_logo.png',
+                      height: 24,
+                      errorBuilder: (context, error, stackTrace) => const Icon(Icons.login),
+                    ),
+                    label: Text(_isLogin ? 'Continuar con Google' : 'Registrarse con Google'),
+                    style: OutlinedButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 24),
+                      side: BorderSide(color: Colors.grey.shade300),
+                    ),
                   ),
                   const SizedBox(height: 16),
                   
