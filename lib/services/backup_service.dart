@@ -101,7 +101,10 @@ class BackupService {
     sheet.appendRow([
       TextCellValue('ID'),
       TextCellValue('Nombre'),
+      TextCellValue('Creado Por'),
       TextCellValue('Código Invitación'),
+      TextCellValue('Invitación Activa'),
+      TextCellValue('Aceptando Miembros'),
       TextCellValue('Fecha Creación'),
     ]);
     
@@ -110,8 +113,11 @@ class BackupService {
       final data = doc.data()!;
       sheet.appendRow([
         TextCellValue(doc.id),
-        TextCellValue(data['name']?.toString() ?? ''),
-        TextCellValue(data['inviteCode']?.toString() ?? ''),
+        TextCellValue(data['nombre']?.toString() ?? ''),
+        TextCellValue(data['creadoPor']?.toString() ?? ''),
+        TextCellValue(data['invitationCode']?.toString() ?? ''),
+        TextCellValue(data['invitationActive']?.toString() ?? 'true'),
+        TextCellValue(data['acceptingMembers']?.toString() ?? 'true'),
         TextCellValue(data['createdAt']?.toDate().toString() ?? ''),
       ]);
     }
@@ -126,34 +132,31 @@ class BackupService {
     // Encabezados
     sheet.appendRow([
       TextCellValue('ID'),
+      TextCellValue('Team ID'),
+      TextCellValue('User ID'),
       TextCellValue('Nombre'),
-      TextCellValue('Apellido'),
       TextCellValue('Email'),
-      TextCellValue('Teléfono'),
-      TextCellValue('DNI'),
       TextCellValue('Rol'),
-      TextCellValue('Activo'),
-      TextCellValue('Fecha Registro'),
+      TextCellValue('Estado'),
+      TextCellValue('Fecha Ingreso'),
     ]);
     
     final snapshot = await _firestore
-        .collection('teams')
-        .doc(teamId)
-        .collection('players')
+        .collection('teamMembers')
+        .where('teamId', isEqualTo: teamId)
         .get();
     
     for (var doc in snapshot.docs) {
       final data = doc.data();
       sheet.appendRow([
         TextCellValue(doc.id),
-        TextCellValue(data['nombre']?.toString() ?? ''),
-        TextCellValue(data['apellido']?.toString() ?? ''),
-        TextCellValue(data['email']?.toString() ?? ''),
-        TextCellValue(data['telefono']?.toString() ?? ''),
-        TextCellValue(data['dni']?.toString() ?? ''),
+        TextCellValue(data['teamId']?.toString() ?? ''),
+        TextCellValue(data['userId']?.toString() ?? ''),
+        TextCellValue(data['userName']?.toString() ?? ''),
+        TextCellValue(data['userEmail']?.toString() ?? ''),
         TextCellValue(data['rol']?.toString() ?? ''),
-        TextCellValue(data['activo']?.toString() ?? 'true'),
-        TextCellValue(data['createdAt']?.toDate().toString() ?? ''),
+        TextCellValue(data['estado']?.toString() ?? ''),
+        TextCellValue(data['joinedAt']?.toDate().toString() ?? ''),
       ]);
     }
     
@@ -167,30 +170,47 @@ class BackupService {
     // Encabezados
     sheet.appendRow([
       TextCellValue('ID'),
+      TextCellValue('Team ID'),
       TextCellValue('Jugador ID'),
-      TextCellValue('Concepto'),
-      TextCellValue('Cantidad'),
-      TextCellValue('Tipo'),
-      TextCellValue('Pagada'),
+      TextCellValue('Temp Player ID'),
+      TextCellValue('Sanción ID'),
+      TextCellValue('Jugador Nombre'),
+      TextCellValue('Sanción Nombre'),
+      TextCellValue('Monto'),
+      TextCellValue('Monto Pagado'),
+      TextCellValue('Monto Pendiente'),
+      TextCellValue('Estado'),
+      TextCellValue('Cantidad Multiplicador'),
+      TextCellValue('Detalle Cálculo'),
+      TextCellValue('Notas'),
+      TextCellValue('Creado Por'),
       TextCellValue('Fecha'),
     ]);
     
     final snapshot = await _firestore
-        .collection('teams')
-        .doc(teamId)
         .collection('fines')
+        .where('teamId', isEqualTo: teamId)
         .get();
     
     for (var doc in snapshot.docs) {
       final data = doc.data();
       sheet.appendRow([
         TextCellValue(doc.id),
-        TextCellValue(data['playerId']?.toString() ?? ''),
-        TextCellValue(data['concepto']?.toString() ?? ''),
-        TextCellValue(data['cantidad']?.toString() ?? '0'),
-        TextCellValue(data['tipo']?.toString() ?? ''),
-        TextCellValue(data['pagada']?.toString() ?? 'false'),
-        TextCellValue(data['fecha']?.toDate().toString() ?? ''),
+        TextCellValue(data['teamId']?.toString() ?? ''),
+        TextCellValue(data['jugadorId']?.toString() ?? ''),
+        TextCellValue(data['tempPlayerId']?.toString() ?? ''),
+        TextCellValue(data['sancionId']?.toString() ?? ''),
+        TextCellValue(data['jugadorName']?.toString() ?? ''),
+        TextCellValue(data['sancionName']?.toString() ?? ''),
+        TextCellValue(data['monto']?.toString() ?? '0'),
+        TextCellValue(data['montoPagado']?.toString() ?? '0'),
+        TextCellValue(data['montoPendiente']?.toString() ?? '0'),
+        TextCellValue(data['estado']?.toString() ?? ''),
+        TextCellValue(data['cantidadMultiplicador']?.toString() ?? ''),
+        TextCellValue(data['detalleCalculo']?.toString() ?? ''),
+        TextCellValue(data['notas']?.toString() ?? ''),
+        TextCellValue(data['creadoPor']?.toString() ?? ''),
+        TextCellValue(data['createdAt']?.toDate().toString() ?? ''),
       ]);
     }
     
@@ -204,30 +224,33 @@ class BackupService {
     // Encabezados
     sheet.appendRow([
       TextCellValue('ID'),
+      TextCellValue('Fine ID'),
+      TextCellValue('Team ID'),
       TextCellValue('Jugador ID'),
-      TextCellValue('Cantidad'),
-      TextCellValue('Concepto'),
-      TextCellValue('Método Pago'),
-      TextCellValue('Estado'),
-      TextCellValue('Fecha'),
+      TextCellValue('Jugador Nombre'),
+      TextCellValue('Monto Pagado'),
+      TextCellValue('Registrado Por'),
+      TextCellValue('Notas'),
+      TextCellValue('Fecha Pago'),
     ]);
     
     final snapshot = await _firestore
-        .collection('teams')
-        .doc(teamId)
         .collection('payments')
+        .where('teamId', isEqualTo: teamId)
         .get();
     
     for (var doc in snapshot.docs) {
       final data = doc.data();
       sheet.appendRow([
         TextCellValue(doc.id),
-        TextCellValue(data['playerId']?.toString() ?? ''),
-        TextCellValue(data['amount']?.toString() ?? '0'),
-        TextCellValue(data['concepto']?.toString() ?? ''),
-        TextCellValue(data['metodoPago']?.toString() ?? ''),
-        TextCellValue(data['estado']?.toString() ?? ''),
-        TextCellValue(data['fecha']?.toDate().toString() ?? ''),
+        TextCellValue(data['fineId']?.toString() ?? ''),
+        TextCellValue(data['teamId']?.toString() ?? ''),
+        TextCellValue(data['jugadorId']?.toString() ?? ''),
+        TextCellValue(data['jugadorName']?.toString() ?? ''),
+        TextCellValue(data['montoPagado']?.toString() ?? '0'),
+        TextCellValue(data['registradoPor']?.toString() ?? ''),
+        TextCellValue(data['notas']?.toString() ?? ''),
+        TextCellValue(data['fechaPago']?.toDate().toString() ?? ''),
       ]);
     }
     
@@ -241,28 +264,31 @@ class BackupService {
     // Encabezados
     sheet.appendRow([
       TextCellValue('ID'),
+      TextCellValue('Team ID'),
       TextCellValue('Concepto'),
-      TextCellValue('Cantidad'),
-      TextCellValue('Categoría'),
+      TextCellValue('Descripción'),
+      TextCellValue('Monto'),
+      TextCellValue('Registrado Por'),
+      TextCellValue('Registrado Por Nombre'),
       TextCellValue('Fecha'),
-      TextCellValue('Notas'),
     ]);
     
     final snapshot = await _firestore
-        .collection('teams')
-        .doc(teamId)
         .collection('expenses')
+        .where('teamId', isEqualTo: teamId)
         .get();
     
     for (var doc in snapshot.docs) {
       final data = doc.data();
       sheet.appendRow([
         TextCellValue(doc.id),
+        TextCellValue(data['teamId']?.toString() ?? ''),
         TextCellValue(data['concepto']?.toString() ?? ''),
-        TextCellValue(data['cantidad']?.toString() ?? '0'),
-        TextCellValue(data['categoria']?.toString() ?? ''),
+        TextCellValue(data['descripcion']?.toString() ?? ''),
+        TextCellValue(data['monto']?.toString() ?? '0'),
+        TextCellValue(data['registradoPor']?.toString() ?? ''),
+        TextCellValue(data['registradoPorNombre']?.toString() ?? ''),
         TextCellValue(data['fecha']?.toDate().toString() ?? ''),
-        TextCellValue(data['notas']?.toString() ?? ''),
       ]);
     }
     
