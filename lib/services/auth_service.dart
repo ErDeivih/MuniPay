@@ -1,6 +1,7 @@
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:google_sign_in/google_sign_in.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import '../models/models.dart';
 import '../utils/logger.dart';
 
@@ -76,29 +77,38 @@ class AuthService {
     try {
       Logger.auth('Iniciando Google Sign-In...');
       
-      // Trigger the authentication flow
-      final GoogleSignInAccount? googleUser = await _googleSignIn.signIn();
+      UserCredential userCredential;
       
-      if (googleUser == null) {
-        Logger.auth('Usuario canceló Google Sign-In');
-        throw Exception('Inicio de sesión cancelado');
+      if (kIsWeb) {
+        // En Web, usar el popup nativo de Firebase
+        Logger.auth('Plataforma Web detectada, usando popup de Firebase');
+        GoogleAuthProvider googleProvider = GoogleAuthProvider();
+        googleProvider.setCustomParameters({'prompt': 'select_account'});
+        userCredential = await _auth.signInWithPopup(googleProvider);
+      } else {
+        // En móvil, usar google_sign_in
+        Logger.auth('Plataforma móvil detectada, usando google_sign_in');
+        
+        final GoogleSignInAccount? googleUser = await _googleSignIn.signIn();
+        
+        if (googleUser == null) {
+          Logger.auth('Usuario canceló Google Sign-In');
+          throw Exception('Inicio de sesión cancelado');
+        }
+
+        Logger.auth('Usuario de Google obtenido: ${googleUser.email}');
+
+        final GoogleSignInAuthentication googleAuth = await googleUser.authentication;
+
+        Logger.auth('Autenticación de Google completada');
+
+        final credential = GoogleAuthProvider.credential(
+          accessToken: googleAuth.accessToken,
+          idToken: googleAuth.idToken,
+        );
+
+        userCredential = await _auth.signInWithCredential(credential);
       }
-
-      Logger.auth('Usuario de Google obtenido: ${googleUser.email}');
-
-      // Obtain the auth details from the request
-      final GoogleSignInAuthentication googleAuth = await googleUser.authentication;
-
-      Logger.auth('Autenticación de Google completada');
-
-      // Create a new credential
-      final credential = GoogleAuthProvider.credential(
-        accessToken: googleAuth.accessToken,
-        idToken: googleAuth.idToken,
-      );
-
-      // Sign in to Firebase with the Google credential
-      final UserCredential userCredential = await _auth.signInWithCredential(credential);
 
       Logger.auth('Usuario autenticado en Firebase: ${userCredential.user?.uid}');
 
@@ -107,12 +117,12 @@ class AuthService {
       
       if (!userDoc.exists) {
         Logger.auth('Creando perfil para nuevo usuario de Google');
-        // Crear perfil básico con info de Google
-        final displayNameParts = (googleUser.displayName ?? '').split(' ');
+        final displayName = userCredential.user?.displayName ?? '';
+        final displayNameParts = displayName.split(' ');
         await _firestore.collection('users').doc(userCredential.user!.uid).set({
           'nombre': displayNameParts.isNotEmpty ? displayNameParts[0] : '',
           'apellido': displayNameParts.length > 1 ? displayNameParts.sublist(1).join(' ') : '',
-          'email': googleUser.email,
+          'email': userCredential.user?.email ?? '',
           'usuario': null,
           'createdAt': FieldValue.serverTimestamp(),
           'authProvider': 'google',
