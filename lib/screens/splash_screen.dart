@@ -69,8 +69,8 @@ class _SplashScreenState extends State<SplashScreen> {
           children: [
             Image.asset(
               'assets/logo.png',
-              width: 120,
               height: 120,
+              fit: BoxFit.contain,
               errorBuilder: (context, error, stackTrace) => Icon(
                 Icons.sports_soccer,
                 size: 100,

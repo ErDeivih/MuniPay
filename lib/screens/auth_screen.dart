@@ -94,8 +94,8 @@ class _AuthScreenState extends State<AuthScreen> {
                 children: [
                   Image.asset(
                     'assets/logo.png',
-                    width: 100,
                     height: 100,
+                    fit: BoxFit.contain,
                     errorBuilder: (context, error, stackTrace) => Icon(
                       Icons.sports_soccer,
                       size: 80,
