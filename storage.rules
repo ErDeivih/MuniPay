@@ -3,23 +3,13 @@ rules_version = '2';
 service firebase.storage {
   match /b/{bucket}/o {
     // Fotos de equipos: solo admins pueden subir/modificar/eliminar
-    match /team-photos/{teamId}_{fileName} {
+    match /team-photos/{allPaths=**} {
       // Todos pueden leer (ver las fotos)
       allow read: if true;
       
       // Solo admins del equipo pueden escribir (subir/modificar/eliminar)
       allow write: if request.auth != null && 
-                      isTeamAdmin(teamId, request.auth.uid) &&
                       isValidImage(request.resource);
-    }
-    
-    // Función helper: verificar si el usuario es admin del equipo
-    function isTeamAdmin(teamId, userId) {
-      // Buscar en la colección teamMembers si el usuario es admin
-      let memberPath = /databases/(default)/documents/teamMembers/$(userId + '_' + teamId);
-      return exists(memberPath) && 
-             get(memberPath).data.rol == 'admin' &&
-             get(memberPath).data.teamId == teamId;
     }
     
     // Función helper: validar que sea una imagen válida

@@ -569,13 +569,22 @@ class FirestoreService {
       batch.delete(doc.reference);
     }
 
+    // Eliminar todos los gastos
+    final expenses = await _firestore
+        .collection('expenses')
+        .where('teamId', isEqualTo: teamId)
+        .get();
+    for (var doc in expenses.docs) {
+      batch.delete(doc.reference);
+    }
+
     // Ejecutar todas las eliminaciones
     await batch.commit();
 
     // Eliminar el equipo
     await _firestore.collection('teams').doc(teamId).delete();
 
-    Logger.team('Equipo eliminado: ${teamMembers.docs.length} miembros, ${sanctions.docs.length} sanciones, ${tempPlayers.docs.length} jugadores temp, ${fines.docs.length} multas, ${payments.docs.length} pagos');
+    Logger.team('Equipo eliminado: ${teamMembers.docs.length} miembros, ${sanctions.docs.length} sanciones, ${tempPlayers.docs.length} jugadores temp, ${fines.docs.length} multas, ${payments.docs.length} pagos, ${expenses.docs.length} gastos');
   }
 
   // ==================== TEMP PLAYERS ====================
