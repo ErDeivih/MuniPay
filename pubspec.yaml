@@ -30,6 +30,7 @@ dependencies:
   file_picker: ^8.1.4
   flutter_image_compress: ^2.3.0
   cached_network_image: ^3.4.1
+  image: ^4.3.0  # Para compresión en web
   
   # Utils
   uuid: ^4.5.1

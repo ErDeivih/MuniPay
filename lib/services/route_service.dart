@@ -1,5 +1,7 @@
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import '../utils/logger.dart';
+import 'dart:html' as html show window;
 
 class RouteService {
   static const String _lastRouteKey = 'last_route';
@@ -8,10 +10,19 @@ class RouteService {
   /// Guardar la ruta actual
   static Future<void> saveCurrentRoute(String route, {String? teamId}) async {
     try {
-      final prefs = await SharedPreferences.getInstance();
-      await prefs.setString(_lastRouteKey, route);
-      if (teamId != null) {
-        await prefs.setString(_lastTeamIdKey, teamId);
+      if (kIsWeb) {
+        // En web, usar localStorage directamente
+        html.window.localStorage[_lastRouteKey] = route;
+        if (teamId != null) {
+          html.window.localStorage[_lastTeamIdKey] = teamId;
+        }
+      } else {
+        // En móvil, usar shared_preferences
+        final prefs = await SharedPreferences.getInstance();
+        await prefs.setString(_lastRouteKey, route);
+        if (teamId != null) {
+          await prefs.setString(_lastTeamIdKey, teamId);
+        }
       }
       Logger.debug('Ruta guardada: $route (team: $teamId)', 'ROUTE');
     } catch (e) {
@@ -36,9 +47,16 @@ class RouteService {
   /// Limpiar la ruta guardada (al hacer logout)
   static Future<void> clearRoute() async {
     try {
-      final prefs = await SharedPreferences.getInstance();
-      await prefs.remove(_lastRouteKey);
-      await prefs.remove(_lastTeamIdKey);
+      if (kIsWeb) {
+        // En web, usar localStorage
+        html.window.localStorage.remove(_lastRouteKey);
+        html.window.localStorage.remove(_lastTeamIdKey);
+      } else {
+        // En móvil, usar shared_preferences
+        final prefs = await SharedPreferences.getInstance();
+        await prefs.remove(_lastRouteKey);
+        await prefs.remove(_lastTeamIdKey);
+      }
       Logger.debug('Ruta limpiada', 'ROUTE');
     } catch (e) {
       Logger.error('Error limpiando ruta', error: e, tag: 'ROUTE');
