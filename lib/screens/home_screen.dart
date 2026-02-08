@@ -225,7 +225,7 @@ class AdminDashboard extends StatelessWidget {
                   ),
                   const SizedBox(height: 16),
                   
-                  // Fila 1: Recaudado y Deuda
+                  // Los 4 campos en una sola fila
                   Row(
                     children: [
                       Expanded(
@@ -234,40 +234,37 @@ class AdminDashboard extends StatelessWidget {
                           value: '\$${totalRecaudado.toStringAsFixed(2)}',
                           icon: Icons.monetization_on,
                           color: Colors.green,
+                          isSecondary: true,
                         ),
                       ),
-                      const SizedBox(width: 12),
+                      const SizedBox(width: 8),
                       Expanded(
                         child: _StatCard(
                           title: 'Deuda',
                           value: '\$${totalPendienteEquipo.toStringAsFixed(2)}',
                           icon: Icons.pending_actions,
                           color: Colors.red,
+                          isSecondary: true,
                         ),
                       ),
-                    ],
-                  ),
-                  
-                  const SizedBox(height: 12),
-                  
-                  // Fila 2: Gastado y Disponible
-                  Row(
-                    children: [
+                      const SizedBox(width: 8),
                       Expanded(
                         child: _StatCard(
                           title: 'Gastado',
                           value: '\$${totalGastado.toStringAsFixed(2)}',
                           icon: Icons.shopping_cart,
                           color: Colors.orange,
+                          isSecondary: true,
                         ),
                       ),
-                      const SizedBox(width: 12),
+                      const SizedBox(width: 8),
                       Expanded(
                         child: _StatCard(
                           title: 'Disponible',
                           value: '\$${disponible.toStringAsFixed(2)}',
                           icon: Icons.account_balance,
                           color: disponible >= 0 ? Colors.blue : Colors.red,
+                          isSecondary: true,
                         ),
                       ),
                     ],
@@ -465,7 +462,7 @@ class _PlayerDashboardState extends State<PlayerDashboard> {
                       ),
                       const SizedBox(height: 16),
                       
-                      // Fila 1: Recaudado y Deuda
+                      // Los 4 campos en una sola fila
                       Row(
                         children: [
                           Expanded(
@@ -474,40 +471,37 @@ class _PlayerDashboardState extends State<PlayerDashboard> {
                               value: '\$${recaudado.toStringAsFixed(2)}',
                               icon: Icons.monetization_on,
                               color: Colors.green,
+                              isSecondary: true,
                             ),
                           ),
-                          const SizedBox(width: 12),
+                          const SizedBox(width: 8),
                           Expanded(
                             child: _StatCard(
                               title: 'Deuda',
                               value: '\$${totalPendienteEquipo.toStringAsFixed(2)}',
                               icon: Icons.pending_actions,
                               color: Colors.red,
+                              isSecondary: true,
                             ),
                           ),
-                        ],
-                      ),
-                      
-                      const SizedBox(height: 12),
-                      
-                      // Fila 2: Gastado y Disponible
-                      Row(
-                        children: [
+                          const SizedBox(width: 8),
                           Expanded(
                             child: _StatCard(
                               title: 'Gastado',
                               value: '\$${gastado.toStringAsFixed(2)}',
                               icon: Icons.shopping_cart,
                               color: Colors.orange,
+                              isSecondary: true,
                             ),
                           ),
-                          const SizedBox(width: 12),
+                          const SizedBox(width: 8),
                           Expanded(
                             child: _StatCard(
                               title: 'Disponible',
                               value: '\$${disponible.toStringAsFixed(2)}',
                               icon: Icons.account_balance,
                               color: disponible >= 0 ? Colors.blue : Colors.red,
+                              isSecondary: true,
                             ),
                           ),
                         ],
@@ -532,8 +526,6 @@ class _PlayerDashboardState extends State<PlayerDashboard> {
                         ),
                       ),
                       
-                      const SizedBox(height: 20),
-                      const Divider(),
                       const SizedBox(height: 20),
                       const Divider(),
                       const SizedBox(height: 20),
