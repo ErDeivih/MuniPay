@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 
 /// Widget para mostrar la foto de un equipo con placeholder
@@ -17,26 +18,39 @@ class TeamPhotoAvatar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (photoUrl != null && photoUrl!.isNotEmpty) {
-      return CircleAvatar(
-        radius: radius,
-        backgroundColor: Colors.grey[200],
-        backgroundImage: CachedNetworkImageProvider(photoUrl!),
-        child: CachedNetworkImage(
-          imageUrl: photoUrl!,
-          imageBuilder: (context, imageProvider) => Container(),
-          placeholder: (context, url) => CircularProgressIndicator(
-            strokeWidth: 2,
-            valueColor: AlwaysStoppedAnimation<Color>(
-              Theme.of(context).primaryColor,
+      if (kIsWeb) {
+        // En web usar Image.network directamente
+        return CircleAvatar(
+          radius: radius,
+          backgroundColor: Colors.grey[200],
+          backgroundImage: NetworkImage(photoUrl!),
+          onBackgroundImageError: (exception, stackTrace) {
+            // Error manejado con el placeholder
+          },
+        );
+      } else {
+        // En móvil usar CachedNetworkImage
+        return CircleAvatar(
+          radius: radius,
+          backgroundColor: Colors.grey[200],
+          backgroundImage: CachedNetworkImageProvider(photoUrl!),
+          child: CachedNetworkImage(
+            imageUrl: photoUrl!,
+            imageBuilder: (context, imageProvider) => Container(),
+            placeholder: (context, url) => CircularProgressIndicator(
+              strokeWidth: 2,
+              valueColor: AlwaysStoppedAnimation<Color>(
+                Theme.of(context).primaryColor,
+              ),
+            ),
+            errorWidget: (context, url, error) => Icon(
+              defaultIcon,
+              size: radius,
+              color: Colors.grey[400],
             ),
           ),
-          errorWidget: (context, url, error) => Icon(
-            defaultIcon,
-            size: radius,
-            color: Colors.grey[400],
-          ),
-        ),
-      );
+        );
+      }
     } else {
       // Sin foto: mostrar icono por defecto
       return CircleAvatar(
@@ -84,20 +98,42 @@ class TeamPhotoEditable extends StatelessWidget {
             ),
             child: photoUrl != null && photoUrl!.isNotEmpty
                 ? ClipOval(
-                    child: CachedNetworkImage(
-                      imageUrl: photoUrl!,
-                      fit: BoxFit.cover,
-                      placeholder: (context, url) => Center(
-                        child: CircularProgressIndicator(
-                          strokeWidth: 3,
-                        ),
-                      ),
-                      errorWidget: (context, url, error) => Icon(
-                        Icons.groups,
-                        size: size * 0.5,
-                        color: Colors.grey[400],
-                      ),
-                    ),
+                    child: kIsWeb
+                        ? Image.network(
+                            photoUrl!,
+                            fit: BoxFit.cover,
+                            loadingBuilder: (context, child, loadingProgress) {
+                              if (loadingProgress == null) return child;
+                              return Center(
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 3,
+                                  value: loadingProgress.expectedTotalBytes != null
+                                      ? loadingProgress.cumulativeBytesLoaded /
+                                          loadingProgress.expectedTotalBytes!
+                                      : null,
+                                ),
+                              );
+                            },
+                            errorBuilder: (context, error, stackTrace) => Icon(
+                              Icons.groups,
+                              size: size * 0.5,
+                              color: Colors.grey[400],
+                            ),
+                          )
+                        : CachedNetworkImage(
+                            imageUrl: photoUrl!,
+                            fit: BoxFit.cover,
+                            placeholder: (context, url) => Center(
+                              child: CircularProgressIndicator(
+                                strokeWidth: 3,
+                              ),
+                            ),
+                            errorWidget: (context, url, error) => Icon(
+                              Icons.groups,
+                              size: size * 0.5,
+                              color: Colors.grey[400],
+                            ),
+                          ),
                   )
                 : Icon(
                     Icons.groups,
