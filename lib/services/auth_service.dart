@@ -144,10 +144,20 @@ class AuthService {
         'apellido': displayNameParts.length > 1 ? displayNameParts.sublist(1).join(' ') : '',
         'email': userCredential.user?.email ?? '',
         'usuario': null,
+        'photoURL': userCredential.user?.photoURL, // Guardar foto de Google
         'createdAt': FieldValue.serverTimestamp(),
         'authProvider': 'google',
       });
-      Logger.auth('Perfil creado exitosamente');
+      Logger.auth('Perfil creado exitosamente con foto: ${userCredential.user?.photoURL}');
+    } else {
+      // Si el perfil existe pero no tiene foto, actualizarla desde Google
+      final data = userDoc.data() as Map<String, dynamic>?;
+      if (data != null && data['photoURL'] == null && userCredential.user?.photoURL != null) {
+        Logger.auth('Actualizando foto de perfil desde Google');
+        await _firestore.collection('users').doc(userCredential.user!.uid).update({
+          'photoURL': userCredential.user?.photoURL,
+        });
+      }
     }
   }
 

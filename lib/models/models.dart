@@ -6,6 +6,7 @@ class UserProfile {
   final String apellido;
   final String email;
   final String? usuario;
+  final String? photoURL; // Foto de perfil (Google u otra)
   final DateTime createdAt;
 
   UserProfile({
@@ -14,6 +15,7 @@ class UserProfile {
     required this.apellido,
     required this.email,
     this.usuario,
+    this.photoURL,
     required this.createdAt,
   });
 
@@ -25,6 +27,7 @@ class UserProfile {
       apellido: data['apellido'] ?? '',
       email: data['email'] ?? '',
       usuario: data['usuario'],
+      photoURL: data['photoURL'],
       createdAt: (data['createdAt'] as Timestamp?)?.toDate() ?? DateTime.now(),
     );
   }
@@ -35,6 +38,7 @@ class UserProfile {
       'apellido': apellido,
       'email': email,
       'usuario': usuario,
+      'photoURL': photoURL,
       'createdAt': Timestamp.fromDate(createdAt),
     };
   }
@@ -105,6 +109,7 @@ class TeamMember {
   // Datos desnormalizados para consultas eficientes
   final String userName;
   final String userEmail;
+  final String? userPhotoURL; // Foto de perfil del usuario
 
   TeamMember({
     required this.id,
@@ -115,6 +120,7 @@ class TeamMember {
     required this.joinedAt,
     required this.userName,
     required this.userEmail,
+    this.userPhotoURL,
   });
 
   factory TeamMember.fromFirestore(DocumentSnapshot doc) {
@@ -128,6 +134,7 @@ class TeamMember {
       joinedAt: (data['joinedAt'] as Timestamp?)?.toDate() ?? DateTime.now(),
       userName: data['userName'] ?? '',
       userEmail: data['userEmail'] ?? '',
+      userPhotoURL: data['userPhotoURL'],
     );
   }
 
@@ -140,6 +147,7 @@ class TeamMember {
       'joinedAt': Timestamp.fromDate(joinedAt),
       'userName': userName,
       'userEmail': userEmail,
+      'userPhotoURL': userPhotoURL,
     };
   }
 

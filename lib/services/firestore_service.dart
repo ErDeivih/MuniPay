@@ -53,6 +53,17 @@ class FirestoreService {
       Logger.team('Equipo creado con ID: ${teamRef.id}');
       Logger.debug('Creando teamMember: ${teamRef.id}_$userId', 'TEAM');
 
+      // Obtener foto del perfil del usuario
+      String? userPhotoURL;
+      try {
+        final userProfile = await _firestore.collection('users').doc(userId).get();
+        if (userProfile.exists) {
+          userPhotoURL = userProfile.data()?['photoURL'];
+        }
+      } catch (e) {
+        Logger.warning('No se pudo obtener foto del usuario', 'TEAM');
+      }
+
       // Añadir al creador como admin con ID predictible
       await _firestore.collection('teamMembers').doc('${teamRef.id}_$userId').set({
         'teamId': teamRef.id,
@@ -62,6 +73,7 @@ class FirestoreService {
         'joinedAt': FieldValue.serverTimestamp(),
         'userName': userName,
         'userEmail': userEmail,
+        'userPhotoURL': userPhotoURL,
       });
 
       Logger.team('TeamMember creado exitosamente');
@@ -135,6 +147,17 @@ class FirestoreService {
         throw Exception('Ya eres miembro de este equipo');
       }
 
+      // Obtener foto del perfil del usuario
+      String? userPhotoURL;
+      try {
+        final userProfile = await _firestore.collection('users').doc(userId).get();
+        if (userProfile.exists) {
+          userPhotoURL = userProfile.data()?['photoURL'];
+        }
+      } catch (e) {
+        Logger.warning('No se pudo obtener foto del usuario', 'TEAM');
+      }
+
       // Añadir como jugador con ID predictible
       await _firestore.collection('teamMembers').doc('${teamId}_$userId').set({
         'teamId': teamId,
@@ -144,6 +167,7 @@ class FirestoreService {
         'joinedAt': FieldValue.serverTimestamp(),
         'userName': userName,
         'userEmail': userEmail,
+        'userPhotoURL': userPhotoURL,
       });
 
       Logger.team('✅ Usuario añadido al equipo como jugador');

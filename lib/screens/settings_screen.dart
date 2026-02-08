@@ -8,6 +8,7 @@ import '../services/backup_service.dart';
 import '../services/team_photo_service.dart';
 // import '../widgets/common_widgets.dart'; // Removed unused import
 import '../widgets/team_photo_avatar.dart';
+import '../widgets/user_photo_avatar.dart';
 import '../models/models.dart';
 import '../utils/error_handler.dart';
 import '../utils/logger.dart';
@@ -38,17 +39,10 @@ class SettingsScreen extends StatelessWidget {
                 padding: const EdgeInsets.all(16),
                 child: Column(
                   children: [
-                    CircleAvatar(
+                    UserPhotoAvatar(
+                      photoURL: userProfile.photoURL,
                       radius: 40,
-                      backgroundColor: Theme.of(context).primaryColor,
-                      child: Text(
-                        userProfile.nombre[0].toUpperCase(),
-                        style: const TextStyle(
-                          fontSize: 32,
-                          color: Colors.white,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
+                      defaultIcon: Icons.person,
                     ),
                     const SizedBox(height: 16),
                     Text(

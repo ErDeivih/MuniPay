@@ -4,6 +4,7 @@ import '../providers/team_provider.dart';
 import '../services/firestore_service.dart';
 import '../models/models.dart';
 import '../widgets/common_widgets.dart';
+import '../widgets/user_photo_avatar.dart';
 import '../utils/logger.dart';
 import '../utils/error_handler.dart';
 
@@ -83,18 +84,10 @@ class _RegisteredMembersTab extends StatelessWidget {
             return CustomCard(
               child: Row(
                 children: [
-                  CircleAvatar(
-                    backgroundColor: member.isAdmin
-                        ? Colors.blue
-                        : Colors.grey.withValues(alpha: 0.3),
-                    child: Text(
-                      member.userName[0].toUpperCase(),
-
-                      style: TextStyle(
-                        color: member.isAdmin ? Colors.white : Colors.black,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
+                  UserPhotoAvatar(
+                    photoURL: member.userPhotoURL,
+                    radius: 20,
+                    defaultIcon: member.isAdmin ? Icons.admin_panel_settings : Icons.person,
                   ),
                   const SizedBox(width: 16),
                   Expanded(
@@ -565,16 +558,10 @@ class _TempPlayersTab extends StatelessWidget {
                       itemBuilder: (context, index) {
                         final member = members[index];
                         return ListTile(
-                          leading: CircleAvatar(
-                            backgroundColor: Colors.blue.withValues(alpha: 0.3),
-                            child: Text(
-                              member.userName[0].toUpperCase(),
-
-                              style: const TextStyle(
-                                color: Colors.blue,
-                                fontWeight: FontWeight.bold,
-                              ),
-                            ),
+                          leading: UserPhotoAvatar(
+                            photoURL: member.userPhotoURL,
+                            radius: 20,
+                            defaultIcon: Icons.person,
                           ),
                           title: Text(member.userName),
                           subtitle: Text(member.userEmail),

@@ -4,6 +4,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_storage/firebase_storage.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:image_picker/image_picker.dart';
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter_image_compress/flutter_image_compress.dart';
 import '../utils/logger.dart';
 
@@ -12,33 +13,56 @@ class TeamPhotoService {
   final FirebaseFirestore _firestore = FirebaseFirestore.instance;
   final ImagePicker _picker = ImagePicker();
 
-  /// Seleccionar imagen desde galería
-  Future<XFile?> pickImageFromGallery() async {
+  /// Seleccionar imagen desde galería (compatible con web y móvil)
+  Future<dynamic> pickImageFromGallery() async {
     try {
       Logger.info('📸 Seleccionando imagen desde galería...', 'TEAM_PHOTO');
-      final XFile? image = await _picker.pickImage(
-        source: ImageSource.gallery,
-        maxWidth: 1024,
-        maxHeight: 1024,
-        imageQuality: 85,
-      );
       
-      if (image != null) {
-        Logger.info('✅ Imagen seleccionada: ${image.name}', 'TEAM_PHOTO');
+      if (kIsWeb) {
+        // En web, usar file_picker
+        final result = await FilePicker.platform.pickFiles(
+          type: FileType.image,
+          allowMultiple: false,
+        );
+        
+        if (result != null && result.files.isNotEmpty) {
+          Logger.info('✅ Imagen seleccionada (web): ${result.files.first.name}', 'TEAM_PHOTO');
+          return result.files.first;
+        } else {
+          Logger.info('❌ Selección cancelada', 'TEAM_PHOTO');
+          return null;
+        }
       } else {
-        Logger.info('❌ Selección cancelada', 'TEAM_PHOTO');
+        // En móvil, usar image_picker
+        final XFile? image = await _picker.pickImage(
+          source: ImageSource.gallery,
+          maxWidth: 1024,
+          maxHeight: 1024,
+          imageQuality: 85,
+        );
+        
+        if (image != null) {
+          Logger.info('✅ Imagen seleccionada: ${image.name}', 'TEAM_PHOTO');
+        } else {
+          Logger.info('❌ Selección cancelada', 'TEAM_PHOTO');
+        }
+        
+        return image;
       }
-      
-      return image;
     } catch (e) {
       Logger.error('Error al seleccionar imagen', error: e, tag: 'TEAM_PHOTO');
       rethrow;
     }
   }
 
-  /// Seleccionar imagen desde cámara
+  /// Seleccionar imagen desde cámara (solo móvil)
   Future<XFile?> pickImageFromCamera() async {
     try {
+      if (kIsWeb) {
+        Logger.warning('Cámara no disponible en web', 'TEAM_PHOTO');
+        return null;
+      }
+      
       Logger.info('📷 Tomando foto con cámara...', 'TEAM_PHOTO');
       final XFile? image = await _picker.pickImage(
         source: ImageSource.camera,
@@ -60,18 +84,35 @@ class TeamPhotoService {
     }
   }
 
-  /// Validar imagen (tamaño y extensión)
-  Future<String?> validateImage(XFile image) async {
+  /// Validar imagen (tamaño y extensión) - compatible con web y móvil
+  Future<String?> validateImage(dynamic image) async {
     try {
+      if (image == null) return 'No se seleccionó ninguna imagen';
+      
+      String fileName;
+      int fileSize;
+      
+      if (kIsWeb && image is PlatformFile) {
+        // Web con file_picker
+        fileName = image.name;
+        fileSize = image.size;
+      } else if (image is XFile) {
+        // Móvil con image_picker
+        fileName = image.path;
+        final bytes = await image.readAsBytes();
+        fileSize = bytes.length;
+      } else {
+        return 'Tipo de archivo no soportado';
+      }
+      
       // Validar extensión
-      final extension = image.path.split('.').last.toLowerCase();
+      final extension = fileName.split('.').last.toLowerCase();
       if (!['jpg', 'jpeg', 'png', 'webp'].contains(extension)) {
         return 'Solo se permiten imágenes JPG, PNG o WEBP';
       }
 
       // Validar tamaño (máx 2 MB)
-      final bytes = await image.readAsBytes();
-      final sizeInMB = bytes.length / (1024 * 1024);
+      final sizeInMB = fileSize / (1024 * 1024);
       
       Logger.info('📏 Tamaño de imagen: ${sizeInMB.toStringAsFixed(2)} MB', 'TEAM_PHOTO');
       
@@ -86,49 +127,42 @@ class TeamPhotoService {
     }
   }
 
-  /// Comprimir imagen antes de subir
-  Future<Uint8List> compressImage(XFile image) async {
+  /// Comprimir imagen antes de subir - compatible con web y móvil
+  Future<Uint8List> compressImage(dynamic image) async {
     try {
       Logger.info('🗜️ Comprimiendo imagen...', 'TEAM_PHOTO');
       
-      final bytes = await image.readAsBytes();
+      Uint8List bytes;
       
-      // Si es web, usar bytes directamente
-      if (kIsWeb) {
-        final result = await FlutterImageCompress.compressWithList(
-          bytes,
-          minWidth: 512,
-          minHeight: 512,
-          quality: 85,
-          format: CompressFormat.jpeg,
-        );
-        Logger.info('✅ Imagen comprimida: ${result.length / 1024} KB', 'TEAM_PHOTO');
-        return result;
+      if (kIsWeb && image is PlatformFile) {
+        // Web con file_picker
+        bytes = image.bytes!;
+      } else if (image is XFile) {
+        // Móvil con image_picker
+        bytes = await image.readAsBytes();
       } else {
-        // Para móvil, usar archivo
-        final result = await FlutterImageCompress.compressWithFile(
-          image.path,
-          minWidth: 512,
-          minHeight: 512,
-          quality: 85,
-          format: CompressFormat.jpeg,
-        );
-        
-        if (result == null) {
-          throw Exception('Error al comprimir imagen');
-        }
-        
-        Logger.info('✅ Imagen comprimida: ${result.length / 1024} KB', 'TEAM_PHOTO');
-        return result;
+        throw Exception('Tipo de archivo no soportado');
       }
+      
+      // Comprimir usando bytes (funciona en web y móvil)
+      final result = await FlutterImageCompress.compressWithList(
+        bytes,
+        minWidth: 512,
+        minHeight: 512,
+        quality: 85,
+        format: CompressFormat.jpeg,
+      );
+      
+      Logger.info('✅ Imagen comprimida: ${result.length / 1024} KB', 'TEAM_PHOTO');
+      return result;
     } catch (e) {
       Logger.error('Error al comprimir imagen', error: e, tag: 'TEAM_PHOTO');
       rethrow;
     }
   }
 
-  /// Subir foto del equipo a Firebase Storage
-  Future<Map<String, String>> uploadTeamPhoto(String teamId, XFile image) async {
+  /// Subir foto del equipo a Firebase Storage - compatible con web y móvil
+  Future<Map<String, String>> uploadTeamPhoto(String teamId, dynamic image) async {
     try {
       Logger.info('⬆️ Subiendo foto del equipo $teamId...', 'TEAM_PHOTO');
 
@@ -165,8 +199,8 @@ class TeamPhotoService {
     }
   }
 
-  /// Actualizar foto del equipo (subir nueva y eliminar anterior)
-  Future<void> updateTeamPhoto(String teamId, XFile image) async {
+  /// Actualizar foto del equipo (subir nueva y eliminar anterior) - compatible con web y móvil
+  Future<void> updateTeamPhoto(String teamId, dynamic image) async {
     try {
       Logger.info('🔄 Actualizando foto del equipo $teamId...', 'TEAM_PHOTO');
 
