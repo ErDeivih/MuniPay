@@ -86,12 +86,13 @@ class TeamPhotoService {
     }
   }
 
-  /// Seleccionar imagen desde cámara (solo móvil)
-  Future<XFile?> pickImageFromCamera() async {
+  /// Seleccionar imagen desde cámara
+  Future<dynamic> pickImageFromCamera() async {
     try {
       if (kIsWeb) {
-        Logger.warning('Cámara no disponible en web', 'TEAM_PHOTO');
-        return null;
+        Logger.warning('Cámara no disponible en web, usando galería', 'TEAM_PHOTO');
+        // En web, redirigir a galería
+        return await pickImageFromGallery();
       }
       
       Logger.info('📷 Tomando foto con cámara...', 'TEAM_PHOTO');

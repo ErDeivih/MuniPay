@@ -33,9 +33,20 @@ class RouteService {
   /// Obtener la última ruta guardada
   static Future<Map<String, String?>> getLastRoute() async {
     try {
-      final prefs = await SharedPreferences.getInstance();
-      final route = prefs.getString(_lastRouteKey);
-      final teamId = prefs.getString(_lastTeamIdKey);
+      String? route;
+      String? teamId;
+      
+      if (kIsWeb) {
+        // En web, usar localStorage
+        route = html.window.localStorage[_lastRouteKey];
+        teamId = html.window.localStorage[_lastTeamIdKey];
+      } else {
+        // En móvil, usar shared_preferences
+        final prefs = await SharedPreferences.getInstance();
+        route = prefs.getString(_lastRouteKey);
+        teamId = prefs.getString(_lastTeamIdKey);
+      }
+      
       Logger.debug('Ruta recuperada: $route (team: $teamId)', 'ROUTE');
       return {'route': route, 'teamId': teamId};
     } catch (e) {

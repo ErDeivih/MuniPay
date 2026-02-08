@@ -218,46 +218,14 @@ class AdminDashboard extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    '💰 Resumen del Equipo',
+                    '💰 Finanzas del Equipo',
                     style: Theme.of(context).textTheme.headlineSmall?.copyWith(
                           fontWeight: FontWeight.bold,
                         ),
                   ),
                   const SizedBox(height: 16),
                   
-                  Row(
-                    children: [
-                      Expanded(
-                        child: _StatCard(
-                          title: 'Total Recaudado',
-                          value: '\$${totalPagadoEquipo.toStringAsFixed(2)}',
-                          icon: Icons.account_balance_wallet,
-                          color: Colors.green,
-                        ),
-                      ),
-                      const SizedBox(width: 16),
-                      Expanded(
-                        child: _StatCard(
-                          title: 'Deuda Total',
-                          value: '\$${totalPendienteEquipo.toStringAsFixed(2)}',
-                          icon: Icons.pending_actions,
-                          color: Colors.red,
-                        ),
-                      ),
-                    ],
-                  ),
-                  
-                  const SizedBox(height: 16),
-                  
-                  // Estadísticas financieras (Gastos)
-                  Text(
-                    '💸 Finanzas del Equipo',
-                    style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                          fontWeight: FontWeight.bold,
-                        ),
-                  ),
-                  const SizedBox(height: 12),
-                  
+                  // Fila 1: Recaudado y Deuda
                   Row(
                     children: [
                       Expanded(
@@ -266,61 +234,75 @@ class AdminDashboard extends StatelessWidget {
                           value: '\$${totalRecaudado.toStringAsFixed(2)}',
                           icon: Icons.monetization_on,
                           color: Colors.green,
-                          isSecondary: true,
                         ),
                       ),
-                      const SizedBox(width: 8),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: _StatCard(
+                          title: 'Deuda',
+                          value: '\$${totalPendienteEquipo.toStringAsFixed(2)}',
+                          icon: Icons.pending_actions,
+                          color: Colors.red,
+                        ),
+                      ),
+                    ],
+                  ),
+                  
+                  const SizedBox(height: 12),
+                  
+                  // Fila 2: Gastado y Disponible
+                  Row(
+                    children: [
                       Expanded(
                         child: _StatCard(
                           title: 'Gastado',
                           value: '\$${totalGastado.toStringAsFixed(2)}',
                           icon: Icons.shopping_cart,
                           color: Colors.orange,
-                          isSecondary: true,
                         ),
                       ),
-                      const SizedBox(width: 8),
+                      const SizedBox(width: 12),
                       Expanded(
                         child: _StatCard(
                           title: 'Disponible',
                           value: '\$${disponible.toStringAsFixed(2)}',
                           icon: Icons.account_balance,
                           color: disponible >= 0 ? Colors.blue : Colors.red,
-                          isSecondary: true,
                         ),
                       ),
                     ],
                   ),
                   
-                  const SizedBox(height: 12),
-                  
-                  Row(
-                    children: [
-                      Expanded(
-                        child: _QuickActionCard(
-                          title: 'Ver gastos',
-                          icon: Icons.receipt_long,
-                          color: Colors.blue,
-                          onTap: () => Navigator.of(context).push(
-                            MaterialPageRoute(builder: (_) => const ExpensesScreen()),
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                  
-                  const SizedBox(height: 24),
-                  const Divider(),
                   const SizedBox(height: 16),
                   
+                  // Botón de gastos
+                  SizedBox(
+                    width: double.infinity,
+                    child: ElevatedButton.icon(
+                      onPressed: () => Navigator.of(context).push(
+                        MaterialPageRoute(builder: (_) => const ExpensesScreen()),
+                      ),
+                      icon: const Icon(Icons.receipt_long),
+                      label: const Text('Ver Gastos'),
+                      style: ElevatedButton.styleFrom(
+                        padding: const EdgeInsets.all(16),
+                        backgroundColor: Colors.blue,
+                        foregroundColor: Colors.white,
+                      ),
+                    ),
+                  ),
+                  
+                  const SizedBox(height: 20),
+                  const Divider(),
+                  const SizedBox(height: 20),
+                  
                   Text(
-                    '👤 Mis Estadísticas',
-                    style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                    '👤 Mis Finanzas',
+                    style: Theme.of(context).textTheme.titleLarge?.copyWith(
                           fontWeight: FontWeight.bold,
-                          color: Colors.grey[600],
                         ),
                   ),
-                  const SizedBox(height: 12),
+                  const SizedBox(height: 16),
                   
                   Row(
                     children: [
@@ -333,7 +315,7 @@ class AdminDashboard extends StatelessWidget {
                           isSecondary: true,
                         ),
                       ),
-                      const SizedBox(width: 16),
+                      const SizedBox(width: 12),
                       Expanded(
                         child: _StatCard(
                           title: 'Mi Pagado',
@@ -346,10 +328,12 @@ class AdminDashboard extends StatelessWidget {
                     ],
                   ),
                   
-                  const SizedBox(height: 24),
+                  const SizedBox(height: 20),
+                  const Divider(),
+                  const SizedBox(height: 20),
                   
                   Text(
-                    'Acciones Rápidas',
+                    '⚡ Acciones Rápidas',
                     style: Theme.of(context).textTheme.titleLarge?.copyWith(
                           fontWeight: FontWeight.bold,
                         ),
@@ -474,22 +458,14 @@ class _PlayerDashboardState extends State<PlayerDashboard> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        '💰 Resumen del Equipo',
+                        '💰 Finanzas del Equipo',
                         style: Theme.of(context).textTheme.headlineSmall?.copyWith(
                               fontWeight: FontWeight.bold,
                             ),
                       ),
                       const SizedBox(height: 16),
                       
-                      // Estadísticas financieras
-                      Text(
-                        '💸 Finanzas del Equipo',
-                        style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                              fontWeight: FontWeight.bold,
-                            ),
-                      ),
-                      const SizedBox(height: 12),
-                      
+                      // Fila 1: Recaudado y Deuda
                       Row(
                         children: [
                           Expanded(
@@ -498,65 +474,12 @@ class _PlayerDashboardState extends State<PlayerDashboard> {
                               value: '\$${recaudado.toStringAsFixed(2)}',
                               icon: Icons.monetization_on,
                               color: Colors.green,
-                              isSecondary: true,
                             ),
                           ),
-                          const SizedBox(width: 8),
+                          const SizedBox(width: 12),
                           Expanded(
                             child: _StatCard(
-                              title: 'Gastado',
-                              value: '\$${gastado.toStringAsFixed(2)}',
-                              icon: Icons.shopping_cart,
-                              color: Colors.orange,
-                              isSecondary: true,
-                            ),
-                          ),
-                          const SizedBox(width: 8),
-                          Expanded(
-                            child: _StatCard(
-                              title: 'Disponible',
-                              value: '\$${disponible.toStringAsFixed(2)}',
-                              icon: Icons.account_balance,
-                              color: disponible >= 0 ? Colors.blue : Colors.red,
-                              isSecondary: true,
-                            ),
-                          ),
-                        ],
-                      ),
-                      
-                      const SizedBox(height: 12),
-                      
-                      Row(
-                        children: [
-                          Expanded(
-                            child: _QuickActionCard(
-                              title: 'Ver gastos',
-                              icon: Icons.receipt_long,
-                              color: Colors.blue,
-                              onTap: () => Navigator.of(context).push(
-                                MaterialPageRoute(builder: (_) => const ExpensesScreen()),
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                      
-                      const SizedBox(height: 16),
-                      
-                      Row(
-                        children: [
-                          Expanded(
-                            child: _StatCard(
-                              title: 'Total Recaudado',
-                              value: '\$${totalPagadoEquipo.toStringAsFixed(2)}',
-                              icon: Icons.account_balance_wallet,
-                              color: Colors.green,
-                            ),
-                          ),
-                          const SizedBox(width: 16),
-                          Expanded(
-                            child: _StatCard(
-                              title: 'Deuda Total',
+                              title: 'Deuda',
                               value: '\$${totalPendienteEquipo.toStringAsFixed(2)}',
                               icon: Icons.pending_actions,
                               color: Colors.red,
@@ -564,43 +487,88 @@ class _PlayerDashboardState extends State<PlayerDashboard> {
                           ),
                         ],
                       ),
-                  
-                  const SizedBox(height: 24),
-                  const Divider(),
-                  const SizedBox(height: 16),
-                  
-                  Text(
-                    '👤 Mis Estadísticas',
-                    style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                          fontWeight: FontWeight.bold,
-                          color: Colors.grey[600],
-                        ),
-                  ),
-                  const SizedBox(height: 12),
-                  
-                  Row(
-                    children: [
-                      Expanded(
-                        child: _StatCard(
-                          title: 'Mi Pendiente',
-                          value: '\$${miPendiente.toStringAsFixed(2)}',
-                          icon: Icons.warning_amber,
-                          color: miPendiente > 0 ? Colors.orange : Colors.grey,
-                          isSecondary: true,
+                      
+                      const SizedBox(height: 12),
+                      
+                      // Fila 2: Gastado y Disponible
+                      Row(
+                        children: [
+                          Expanded(
+                            child: _StatCard(
+                              title: 'Gastado',
+                              value: '\$${gastado.toStringAsFixed(2)}',
+                              icon: Icons.shopping_cart,
+                              color: Colors.orange,
+                            ),
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: _StatCard(
+                              title: 'Disponible',
+                              value: '\$${disponible.toStringAsFixed(2)}',
+                              icon: Icons.account_balance,
+                              color: disponible >= 0 ? Colors.blue : Colors.red,
+                            ),
+                          ),
+                        ],
+                      ),
+                      
+                      const SizedBox(height: 16),
+                      
+                      // Botón de gastos
+                      SizedBox(
+                        width: double.infinity,
+                        child: ElevatedButton.icon(
+                          onPressed: () => Navigator.of(context).push(
+                            MaterialPageRoute(builder: (_) => const ExpensesScreen()),
+                          ),
+                          icon: const Icon(Icons.receipt_long),
+                          label: const Text('Ver Gastos'),
+                          style: ElevatedButton.styleFrom(
+                            padding: const EdgeInsets.all(16),
+                            backgroundColor: Colors.blue,
+                            foregroundColor: Colors.white,
+                          ),
                         ),
                       ),
-                      const SizedBox(width: 16),
-                      Expanded(
-                        child: _StatCard(
-                          title: 'Mi Pagado',
-                          value: '\$${miPagado.toStringAsFixed(2)}',
-                          icon: Icons.check_circle_outline,
-                          color: Colors.grey,
-                          isSecondary: true,
-                        ),
+                      
+                      const SizedBox(height: 20),
+                      const Divider(),
+                      const SizedBox(height: 20),
+                      const Divider(),
+                      const SizedBox(height: 20),
+                      
+                      Text(
+                        '👤 Mis Finanzas',
+                        style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                              fontWeight: FontWeight.bold,
+                            ),
                       ),
-                    ],
-                  ),
+                      const SizedBox(height: 16),
+                      
+                      Row(
+                        children: [
+                          Expanded(
+                            child: _StatCard(
+                              title: 'Mi Pendiente',
+                              value: '\$${miPendiente.toStringAsFixed(2)}',
+                              icon: Icons.warning_amber,
+                              color: miPendiente > 0 ? Colors.orange : Colors.grey,
+                              isSecondary: true,
+                            ),
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: _StatCard(
+                              title: 'Mi Pagado',
+                              value: '\$${miPagado.toStringAsFixed(2)}',
+                              icon: Icons.check_circle_outline,
+                              color: Colors.grey,
+                              isSecondary: true,
+                            ),
+                          ),
+                        ],
+                      ),
                   
                   const SizedBox(height: 24),
                   
