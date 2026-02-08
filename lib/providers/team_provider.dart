@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../models/models.dart';
 import '../services/firestore_service.dart';
+import '../services/route_service.dart';
 import '../utils/logger.dart';
 
 class TeamProvider with ChangeNotifier {
@@ -19,8 +20,28 @@ class TeamProvider with ChangeNotifier {
   void setCurrentTeam(Team team, {bool notify = true}) {
     Logger.team('Estableciendo equipo: ${team.nombre}');
     _currentTeam = team;
+    // Guardar el teamId para restaurarlo al recargar
+    RouteService.saveCurrentRoute('/home', teamId: team.id);
     if (notify) {
       notifyListeners();
+    }
+  }
+
+  /// Cargar un equipo por su ID (para restaurar al recargar la página)
+  Future<void> loadTeamById(String teamId) async {
+    try {
+      Logger.team('Cargando equipo por ID: $teamId');
+      final teamDoc = await _firestoreService.db.collection('teams').doc(teamId).get();
+      
+      if (teamDoc.exists) {
+        final team = Team.fromFirestore(teamDoc);
+        setCurrentTeam(team, notify: false);
+        Logger.team('Equipo cargado: ${team.nombre}');
+      } else {
+        Logger.warning('Equipo no encontrado: $teamId', 'TEAM');
+      }
+    } catch (e) {
+      Logger.error('Error cargando equipo por ID', error: e, tag: 'TEAM');
     }
   }
 

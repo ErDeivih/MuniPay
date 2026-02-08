@@ -1,10 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../providers/auth_provider.dart';
+import '../providers/team_provider.dart';
+import '../services/route_service.dart';
 import '../utils/logger.dart';
 import 'auth_screen.dart';
 import 'team_selection_screen.dart';
 import 'email_verification_screen.dart';
+import 'home_screen.dart';
 
 class SplashScreen extends StatefulWidget {
   const SplashScreen({super.key});
@@ -28,6 +31,7 @@ class _SplashScreenState extends State<SplashScreen> {
     if (!mounted) return;
     
     final authProvider = Provider.of<AuthProvider>(context, listen: false);
+    final teamProvider = Provider.of<TeamProvider>(context, listen: false);
     
     Logger.debug('Esperando carga inicial... isLoading: ${authProvider.isLoading}', 'AUTH');
     
@@ -42,6 +46,28 @@ class _SplashScreenState extends State<SplashScreen> {
     if (authProvider.isAuthenticated) {
       // Verificar si el email está verificado
       if (authProvider.isEmailVerified) {
+        // Intentar restaurar la última ruta
+        final lastRoute = await RouteService.getLastRoute();
+        final savedRoute = lastRoute['route'];
+        final savedTeamId = lastRoute['teamId'];
+        
+        Logger.debug('Ruta guardada: $savedRoute, Team: $savedTeamId', 'ROUTE');
+        
+        // Si hay un equipo guardado, intentar restaurarlo
+        if (savedTeamId != null && savedRoute != null && RouteService.requiresTeam(savedRoute)) {
+          Logger.debug('Intentando restaurar equipo: $savedTeamId', 'ROUTE');
+          await teamProvider.loadTeamById(savedTeamId);
+          
+          if (teamProvider.currentTeam != null) {
+            Logger.debug('Equipo restaurado, navegando a: $savedRoute', 'ROUTE');
+            Navigator.of(context).pushReplacement(
+              MaterialPageRoute(builder: (_) => const HomeScreen()),
+            );
+            return;
+          }
+        }
+        
+        // Si no se puede restaurar, ir a selección de equipos
         Logger.debug('Navegando a TeamSelectionScreen', 'AUTH');
         Navigator.of(context).pushReplacement(
           MaterialPageRoute(builder: (_) => const TeamSelectionScreen()),

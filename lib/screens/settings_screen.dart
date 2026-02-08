@@ -6,6 +6,7 @@ import '../providers/team_provider.dart';
 import '../services/firestore_service.dart';
 import '../services/backup_service.dart';
 import '../services/team_photo_service.dart';
+import '../services/route_service.dart';
 // import '../widgets/common_widgets.dart'; // Removed unused import
 import '../widgets/team_photo_avatar.dart';
 import '../widgets/user_photo_avatar.dart';
@@ -156,6 +157,8 @@ class SettingsScreen extends StatelessWidget {
 
                   if (shouldLogout == true) {
                     try {
+                      // Limpiar ruta guardada al hacer logout
+                      await RouteService.clearRoute();
                       await authProvider.signOut();
                       // Esperar un momento para que se actualice el estado
                       await Future.delayed(const Duration(milliseconds: 100));

@@ -93,6 +93,9 @@ class AuthService {
         if (userCredential.user != null) {
           await _createProfileIfNeeded(userCredential);
           Logger.auth('🎉 Perfil verificado/creado correctamente');
+          
+          // Esperar un poco más para asegurar que todo está sincronizado
+          await Future.delayed(const Duration(milliseconds: 500));
         }
         
         return userCredential;
@@ -165,6 +168,10 @@ class AuthService {
         await Future.delayed(const Duration(milliseconds: 300));
         retries++;
       }
+      
+      // Forzar un refresh del token para que authStateChanges detecte el cambio
+      await _auth.currentUser?.reload();
+      Logger.auth('🔄 Token de usuario refrescado - perfil debería estar disponible');
     } else {
       // Actualizar foto de Google en cada login (por si cambió)
       final data = userDoc.data() as Map<String, dynamic>?;
