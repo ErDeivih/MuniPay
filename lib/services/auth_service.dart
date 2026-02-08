@@ -75,6 +75,111 @@ class AuthService {
     ]);
   }
 
+  // ========== ACCOUNT LINKING ==========
+
+  /// Obtener métodos de autenticación para un email
+  Future<List<String>> getSignInMethodsForEmail(String email) async {
+    try {
+      return await _auth.fetchSignInMethodsForEmail(email);
+    } catch (e) {
+      Logger.error('Error obteniendo métodos de login', error: e, tag: 'AUTH');
+      rethrow;
+    }
+  }
+
+  /// Vincular Email/Password a cuenta actual
+  Future<void> linkEmailPassword(String email, String password) async {
+    try {
+      final currentUser = _auth.currentUser;
+      if (currentUser == null) {
+        throw 'No hay usuario autenticado';
+      }
+
+      // Crear credencial de Email/Password
+      final credential = EmailAuthProvider.credential(
+        email: email,
+        password: password,
+      );
+
+      // Vincular con cuenta actual
+      await currentUser.linkWithCredential(credential);
+      Logger.auth('✅ Email/Password vinculado exitosamente');
+    } on FirebaseAuthException catch (e) {
+      if (e.code == 'provider-already-linked') {
+        throw 'Email/Password ya está vinculado a esta cuenta';
+      } else if (e.code == 'email-already-in-use') {
+        throw 'Este email ya está en uso por otra cuenta';
+      } else if (e.code == 'credential-already-in-use') {
+        throw 'Estas credenciales ya están en uso';
+      }
+      Logger.error('Error vinculando Email/Password', error: e, tag: 'AUTH');
+      rethrow;
+    }
+  }
+
+  /// Vincular Google a cuenta actual
+  Future<void> linkGoogleAccount() async {
+    try {
+      final currentUser = _auth.currentUser;
+      if (currentUser == null) {
+        throw 'No hay usuario autenticado';
+      }
+
+      if (kIsWeb) {
+        // En Web, usar popup
+        GoogleAuthProvider googleProvider = GoogleAuthProvider();
+        await currentUser.linkWithPopup(googleProvider);
+      } else {
+        // En móvil, usar google_sign_in
+        final GoogleSignInAccount? googleUser = await _googleSignIn.signIn();
+        if (googleUser == null) {
+          throw 'Inicio de sesión con Google cancelado';
+        }
+
+        final GoogleSignInAuthentication googleAuth = 
+            await googleUser.authentication;
+        
+        final credential = GoogleAuthProvider.credential(
+          accessToken: googleAuth.accessToken,
+          idToken: googleAuth.idToken,
+        );
+
+        await currentUser.linkWithCredential(credential);
+      }
+      
+      Logger.auth('✅ Google vinculado exitosamente');
+    } on FirebaseAuthException catch (e) {
+      if (e.code == 'provider-already-linked') {
+        throw 'Google ya está vinculado a esta cuenta';
+      } else if (e.code == 'credential-already-in-use') {
+        throw 'Esta cuenta de Google ya está en uso';
+      }
+      Logger.error('Error vinculando Google', error: e, tag: 'AUTH');
+      rethrow;
+    }
+  }
+
+  /// Desvincular un provider
+  Future<void> unlinkProvider(String providerId) async {
+    try {
+      final user = _auth.currentUser;
+      if (user == null) {
+        throw 'No hay usuario autenticado';
+      }
+      
+      // No permitir desvincular el ÚNICO método
+      if (user.providerData.length <= 1) {
+        throw 'Debes mantener al menos un método de inicio de sesión';
+      }
+      
+      await user.unlink(providerId);
+      Logger.auth('✅ Provider $providerId desvinculado');
+    } catch (e) {
+      Logger.error('Error desvinculando provider', error: e, tag: 'AUTH');
+      rethrow;
+    }
+  }
+
   // Inicio de sesión con Google
   Future<UserCredential?> signInWithGoogle() async {
     try {

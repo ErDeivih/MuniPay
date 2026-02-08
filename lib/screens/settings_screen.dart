@@ -127,8 +127,12 @@ class SettingsScreen extends StatelessWidget {
           _SettingsSection(
             title: 'Cuenta',
             items: [
-              _SettingsItem(
-                icon: Icons.exit_to_app,
+              _SettingsItem(                icon: Icons.link,
+                title: 'Métodos de Inicio de Sesión',
+                subtitle: _getLinkedProvidersText(authProvider),
+                onTap: () => _showLinkAccountDialog(context, authProvider),
+              ),
+              _SettingsItem(                icon: Icons.exit_to_app,
                 title: 'Abandonar Equipo',
                 onTap: () => _showLeaveTeamDialog(context),
                 textColor: Colors.orange,
@@ -676,6 +680,268 @@ class SettingsScreen extends StatelessWidget {
       }
     }
   }
+
+  String _getLinkedProvidersText(AuthProvider authProvider) {
+    final providers = authProvider.getLinkedProviders();
+    if (providers.isEmpty) return 'Ninguno';
+    
+    final List<String> providerNames = [];
+    for (var provider in providers) {
+      if (provider == 'google.com') {
+        providerNames.add('Google');
+      } else if (provider == 'password') {
+        providerNames.add('Email/Contraseña');
+      } else {
+        providerNames.add(provider);
+      }
+    }
+    
+    return providerNames.join(', ');
+  }
+
+  void _showLinkAccountDialog(BuildContext context, AuthProvider authProvider) {
+    final providers = authProvider.getLinkedProviders();
+    final hasGoogle = providers.contains('google.com');
+    final hasPassword = providers.contains('password');
+
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Métodos de Inicio de Sesión'),
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text(
+                'Vincula múltiples métodos para acceder a tu cuenta:',
+                style: TextStyle(fontWeight: FontWeight.bold),
+              ),
+              const SizedBox(height: 16),
+              
+              // Google
+              ListTile(
+                leading: Icon(
+                  hasGoogle ? Icons.check_circle : Icons.circle_outlined,
+                  color: hasGoogle ? Colors.green : Colors.grey,
+                ),
+                title: const Text('Google'),
+                trailing: hasGoogle
+                    ? IconButton(
+                        icon: const Icon(Icons.link_off, color: Colors.red),
+                        onPressed: () => _confirmUnlink(ctx, authProvider, 'google.com', 'Google'),
+                      )
+                    : ElevatedButton(
+                        onPressed: () => _linkGoogle(ctx, authProvider),
+                        child: const Text('Vincular'),
+                      ),
+              ),
+              
+              // Email/Password
+              ListTile(
+                leading: Icon(
+                  hasPassword ? Icons.check_circle : Icons.circle_outlined,
+                  color: hasPassword ? Colors.green : Colors.grey,
+                ),
+                title: const Text('Email/Contraseña'),
+                trailing: hasPassword
+                    ? IconButton(
+                        icon: const Icon(Icons.link_off, color: Colors.red),
+                        onPressed: () => _confirmUnlink(ctx, authProvider, 'password', 'Email/Contraseña'),
+                      )
+                    : ElevatedButton(
+                        onPressed: () => _linkEmailPassword(ctx, authProvider),
+                        child: const Text('Vincular'),
+                      ),
+              ),
+              
+              if (providers.length > 1) ...[
+                const SizedBox(height: 16),
+                const Text(
+                  '✅ Puedes iniciar sesión con cualquiera de los métodos vinculados',
+                  style: TextStyle(fontSize: 12, color: Colors.green),
+                ),
+              ],
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('Cerrar'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _linkGoogle(BuildContext dialogContext, AuthProvider authProvider) async {
+    Navigator.pop(dialogContext); // Cerrar diálogo actual
+    
+    try {
+      await authProvider.linkGoogleAccount();
+      
+      if (dialogContext.mounted) {
+        ScaffoldMessenger.of(dialogContext).showSnackBar(
+          const SnackBar(
+            content: Text('✅ Google vinculado exitosamente'),
+            backgroundColor: Colors.green,
+          ),
+        );
+      }
+    } catch (e) {
+      if (dialogContext.mounted) {
+        ErrorHandler.handleError(
+          dialogContext,
+          e,
+          customMessage: 'Error vinculando Google',
+        );
+      }
+    }
+  }
+
+  void _linkEmailPassword(BuildContext dialogContext, AuthProvider authProvider) async {
+    final emailController = TextEditingController();
+    final passwordController = TextEditingController();
+    final formKey = GlobalKey<FormState>();
+
+    final result = await showDialog<Map<String, String>>(
+      context: dialogContext,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Vincular Email/Contraseña'),
+        content: Form(
+          key: formKey,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextFormField(
+                controller: emailController,
+                decoration: const InputDecoration(
+                  labelText: 'Email',
+                  border: OutlineInputBorder(),
+                ),
+                keyboardType: TextInputType.emailAddress,
+                validator: (value) {
+                  if (value == null || value.isEmpty) return 'Ingresa tu email';
+                  if (!value.contains('@')) return 'Email inválido';
+                  return null;
+                },
+              ),
+              const SizedBox(height: 16),
+              TextFormField(
+                controller: passwordController,
+                decoration: const InputDecoration(
+                  labelText: 'Contraseña',
+                  border: OutlineInputBorder(),
+                ),
+                obscureText: true,
+                validator: (value) {
+                  if (value == null || value.isEmpty) return 'Ingresa una contraseña';
+                  if (value.length < 6) return 'Mínimo 6 caracteres';
+                  return null;
+                },
+              ),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('Cancelar'),
+          ),
+          ElevatedButton(
+            onPressed: () {
+              if (formKey.currentState!.validate()) {
+                Navigator.pop(ctx, {
+                  'email': emailController.text.trim(),
+                  'password': passwordController.text,
+                });
+              }
+            },
+            child: const Text('Vincular'),
+          ),
+        ],
+      ),
+    );
+
+    if (result != null && dialogContext.mounted) {
+      try {
+        await authProvider.linkEmailPassword(result['email']!, result['password']!);
+        
+        if (dialogContext.mounted) {
+          ScaffoldMessenger.of(dialogContext).showSnackBar(
+            const SnackBar(
+              content: Text('✅ Email/Contraseña vinculado exitosamente'),
+              backgroundColor: Colors.green,
+            ),
+          );
+        }
+      } catch (e) {
+        if (dialogContext.mounted) {
+          ErrorHandler.handleError(
+            dialogContext,
+            e,
+            customMessage: 'Error vinculando Email/Contraseña',
+          );
+        }
+      }
+    }
+  }
+
+  void _confirmUnlink(BuildContext dialogContext, AuthProvider authProvider, String providerId, String providerName) async {
+    final confirm = await showDialog<bool>(
+      context: dialogContext,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Desvincular método'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text('¿Desvincular $providerName?'),
+            const SizedBox(height: 16),
+            const Text(
+              'Debes mantener al menos un método de inicio de sesión.',
+              style: TextStyle(fontSize: 12, color: Colors.orange),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Cancelar'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            style: TextButton.styleFrom(foregroundColor: Colors.red),
+            child: const Text('Desvincular'),
+          ),
+        ],
+      ),
+    );
+
+    if (confirm == true && dialogContext.mounted) {
+      try {
+        await authProvider.unlinkProvider(providerId);
+        
+        if (dialogContext.mounted) {
+          Navigator.pop(dialogContext); // Cerrar diálogo de providers
+          ScaffoldMessenger.of(dialogContext).showSnackBar(
+            SnackBar(
+              content: Text('✅ $providerName desvinculado'),
+              backgroundColor: Colors.green,
+            ),
+          );
+        }
+      } catch (e) {
+        if (dialogContext.mounted) {
+          ErrorHandler.handleError(
+            dialogContext,
+            e,
+            customMessage: 'Error desvinculando $providerName',
+          );
+        }
+      }
+    }
+  }
 }
 
 class _SettingsSection extends StatelessWidget {
@@ -716,12 +982,14 @@ class _SettingsSection extends StatelessWidget {
 class _SettingsItem extends StatelessWidget {
   final IconData icon;
   final String title;
+  final String? subtitle;
   final VoidCallback onTap;
   final Color? textColor;
 
   const _SettingsItem({
     required this.icon,
     required this.title,
+    this.subtitle,
     required this.onTap,
     this.textColor,
   });
@@ -734,6 +1002,12 @@ class _SettingsItem extends StatelessWidget {
         title,
         style: TextStyle(color: textColor),
       ),
+      subtitle: subtitle != null
+          ? Text(
+              subtitle!,
+              style: const TextStyle(fontSize: 12, color: Colors.grey),
+            )
+          : null,
       trailing: const Icon(Icons.chevron_right),
       onTap: onTap,
     );

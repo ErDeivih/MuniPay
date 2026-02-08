@@ -48,8 +48,22 @@ class _AuthScreenState extends State<AuthScreen> {
           password: _passwordController.text,
         );
       } else {
+        // REGISTRO: Verificar si el email ya existe con otro provider
+        final email = _emailController.text.trim();
+        final methods = await authProvider.getSignInMethodsForEmail(email);
+        
+        if (methods.isNotEmpty && !methods.contains('password')) {
+          // Ya existe con otro provider (Google)
+          if (mounted) {
+            setState(() => _isLoading = false);
+            _showAccountExistsDialog(email, methods);
+          }
+          return;
+        }
+        
+        // Email disponible o ya tiene password → continuar registro normal
         await authProvider.signUp(
-          email: _emailController.text.trim(),
+          email: email,
           password: _passwordController.text,
           nombre: _nombreController.text.trim(),
           apellido: _apellidoController.text.trim(),
@@ -77,6 +91,75 @@ class _AuthScreenState extends State<AuthScreen> {
         setState(() => _isLoading = false);
       }
     }
+  }
+
+  void _showAccountExistsDialog(String email, List<String> methods) {
+    String provider = 'otro método';
+    if (methods.contains('google.com')) {
+      provider = 'Google';
+    }
+
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Cuenta Existente'),
+        content: Text(
+          'Ya tienes una cuenta con este correo usando $provider.\n\n'
+          '¿Quieres vincular tu cuenta de Email/Contraseña con $provider?',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('Cancelar'),
+          ),
+          ElevatedButton(
+            onPressed: () async {
+              Navigator.pop(ctx);
+              setState(() => _isLoading = true);
+              
+              try {
+                final authProvider = Provider.of<AuthProvider>(context, listen: false);
+                
+                // 1. Usuario inicia sesión con Google
+                await authProvider.signInWithGoogle();
+                
+                // 2. Vincular Email/Password
+                await authProvider.linkEmailPassword(
+                  email,
+                  _passwordController.text,
+                );
+                
+                if (mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(
+                      content: Text('✅ Cuentas vinculadas exitosamente'),
+                      backgroundColor: Colors.green,
+                    ),
+                  );
+                  
+                  Navigator.of(context).pushReplacement(
+                    MaterialPageRoute(builder: (_) => const TeamSelectionScreen()),
+                  );
+                }
+              } catch (e) {
+                if (mounted) {
+                  ErrorHandler.handleError(
+                    context,
+                    e,
+                    customMessage: 'Error vinculando cuentas',
+                  );
+                }
+              } finally {
+                if (mounted) {
+                  setState(() => _isLoading = false);
+                }
+              }
+            },
+            child: const Text('Vincular Cuentas'),
+          ),
+        ],
+      ),
+    );
   }
 
   Future<void> _signInWithGoogle() async {

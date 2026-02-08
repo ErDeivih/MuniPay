@@ -153,4 +153,62 @@ class AuthProvider with ChangeNotifier {
       rethrow;
     }
   }
+
+  // ========== ACCOUNT LINKING ==========
+
+  /// Obtener métodos de autenticación para un email
+  Future<List<String>> getSignInMethodsForEmail(String email) async {
+    try {
+      return await _authService.getSignInMethodsForEmail(email);
+    } catch (e) {
+      rethrow;
+    }
+  }
+
+  /// Vincular Email/Password a cuenta actual
+  Future<void> linkEmailPassword(String email, String password) async {
+    try {
+      await _authService.linkEmailPassword(email, password);
+      // Actualizar el usuario después de vincular
+      _user = _authService.currentUser;
+      notifyListeners();
+    } catch (e) {
+      rethrow;
+    }
+  }
+
+  /// Vincular Google a cuenta actual
+  Future<void> linkGoogleAccount() async {
+    try {
+      await _authService.linkGoogleAccount();
+      // Actualizar el usuario después de vincular
+      _user = _authService.currentUser;
+      notifyListeners();
+    } catch (e) {
+      rethrow;
+    }
+  }
+
+  /// Desvincular un provider
+  Future<void> unlinkProvider(String providerId) async {
+    try {
+      await _authService.unlinkProvider(providerId);
+      // Actualizar el usuario después de desvincular
+      _user = _authService.currentUser;
+      notifyListeners();
+    } catch (e) {
+      rethrow;
+    }
+  }
+
+  /// Obtener lista de providers vinculados
+  List<String> getLinkedProviders() {
+    if (_user == null) return [];
+    return _user!.providerData.map((p) => p.providerId).toList();
+  }
+
+  /// Verificar si un provider específico está vinculado
+  bool isProviderLinked(String providerId) {
+    return getLinkedProviders().contains(providerId);
+  }
 }
