@@ -149,6 +149,22 @@ class AuthService {
         'authProvider': 'google',
       });
       Logger.auth('Perfil creado exitosamente con foto: ${userCredential.user?.photoURL}');
+      
+      // Esperar un momento para que Firestore procese el timestamp del servidor
+      await Future.delayed(const Duration(milliseconds: 500));
+      
+      // Verificar que el perfil esté disponible
+      int retries = 0;
+      while (retries < 5) {
+        final checkDoc = await _firestore.collection('users').doc(userCredential.user!.uid).get();
+        if (checkDoc.exists && checkDoc.data()?['createdAt'] != null) {
+          Logger.auth('✅ Perfil confirmado y disponible');
+          break;
+        }
+        Logger.auth('⏳ Esperando que el perfil esté disponible... intento ${retries + 1}');
+        await Future.delayed(const Duration(milliseconds: 300));
+        retries++;
+      }
     } else {
       // Actualizar foto de Google en cada login (por si cambió)
       final data = userDoc.data() as Map<String, dynamic>?;

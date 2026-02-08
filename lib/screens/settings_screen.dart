@@ -796,8 +796,8 @@ class _TeamPhotoSectionState extends State<_TeamPhotoSection> {
     try {
       setState(() => _isUploading = true);
 
-      // Seleccionar imagen
-      final XFile? image = source == ImageSource.gallery
+      // Seleccionar imagen (puede ser XFile en móvil o PlatformFile en web)
+      final dynamic image = source == ImageSource.gallery
           ? await _photoService.pickImageFromGallery()
           : await _photoService.pickImageFromCamera();
 
