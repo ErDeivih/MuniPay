@@ -115,23 +115,20 @@ class TeamPhotoService {
     }
   }
 
-  /// Validar imagen (tamaño y extensión) - compatible con web y móvil
+  /// Validar imagen (solo extensión) - compatible con web y móvil
+  /// El tamaño se valida después de comprimir
   Future<String?> validateImage(dynamic image) async {
     try {
       if (image == null) return 'No se seleccionó ninguna imagen';
       
       String fileName;
-      int fileSize;
       
       if (kIsWeb && image is Map<String, dynamic>) {
         // Web con HTML File API
         fileName = image['name'] as String;
-        fileSize = image['size'] as int;
       } else if (image is XFile) {
         // Móvil con image_picker
         fileName = image.path;
-        final bytes = await image.readAsBytes();
-        fileSize = bytes.length;
       } else {
         return 'Tipo de archivo no soportado';
       }
@@ -140,15 +137,6 @@ class TeamPhotoService {
       final extension = fileName.split('.').last.toLowerCase();
       if (!['jpg', 'jpeg', 'png', 'webp'].contains(extension)) {
         return 'Solo se permiten imágenes JPG, PNG o WEBP';
-      }
-
-      // Validar tamaño (máx 2 MB)
-      final sizeInMB = fileSize / (1024 * 1024);
-      
-      Logger.info('📏 Tamaño de imagen: ${sizeInMB.toStringAsFixed(2)} MB', 'TEAM_PHOTO');
-      
-      if (sizeInMB > 2) {
-        return 'La imagen debe ser menor a 2 MB (actual: ${sizeInMB.toStringAsFixed(1)} MB)';
       }
 
       return null; // Validación exitosa
@@ -223,6 +211,14 @@ class TeamPhotoService {
 
       // Comprimir imagen
       final compressedBytes = await compressImage(image);
+      
+      // Validar tamaño DESPUÉS de comprimir
+      final sizeInMB = compressedBytes.length / (1024 * 1024);
+      Logger.info('📏 Tamaño después de comprimir: ${sizeInMB.toStringAsFixed(2)} MB', 'TEAM_PHOTO');
+      
+      if (sizeInMB > 2) {
+        throw Exception('La imagen comprimida aún es muy grande (${sizeInMB.toStringAsFixed(1)} MB). Intenta con una imagen más pequeña.');
+      }
 
       // Generar nombre de archivo único
       final extension = 'jpg'; // Siempre JPEG después de compresión
