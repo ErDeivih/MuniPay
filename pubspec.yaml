@@ -52,6 +52,6 @@ flutter_launcher_icons:
     theme_color: "#0175C2"
   windows:
     generate: true
-  image_path: "assets/logo.png"
+  image_path: "assets/logo_icon.png"
   adaptive_icon_background: "#ffffff"
-  adaptive_icon_foreground: "assets/logo.png"
+  adaptive_icon_foreground: "assets/logo_icon.png"
