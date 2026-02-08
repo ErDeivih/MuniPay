@@ -19,6 +19,15 @@ class AuthProvider with ChangeNotifier {
   bool get isEmailVerified => _user?.emailVerified ?? false;
 
   AuthProvider() {
+    // Configurar callback ANTES de initAuth
+    _authService.onProfileCreated = (String userId) async {
+      Logger.auth('📞 Callback recibido - Cargando perfil inmediatamente: $userId');
+      await _loadUserProfile(userId);
+      _isLoading = false;
+      notifyListeners();
+      Logger.auth('✅ Perfil cargado vía callback');
+    };
+    
     _initAuth();
   }
 
@@ -43,7 +52,13 @@ class AuthProvider with ChangeNotifier {
       
       _user = user;
       if (user != null) {
-        await _loadUserProfile(user.uid);
+        // Solo cargar perfil si no fue cargado por el callback
+        if (_userProfile == null || _userProfile!.id != user.uid) {
+          Logger.auth('🔄 Cargando perfil vía authStateChanges');
+          await _loadUserProfile(user.uid);
+        } else {
+          Logger.auth('✓ Perfil ya cargado (vía callback), omitiendo carga duplicada');
+        }
       } else {
         _userProfile = null;
       }

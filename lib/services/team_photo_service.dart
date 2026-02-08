@@ -1,5 +1,6 @@
 import 'dart:io';
 import 'dart:typed_data';
+import 'dart:async';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_storage/firebase_storage.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
@@ -7,6 +8,7 @@ import 'package:image_picker/image_picker.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter_image_compress/flutter_image_compress.dart';
 import '../utils/logger.dart';
+import 'dart:html' as html show FileUploadInputElement, File, FileReader;
 
 class TeamPhotoService {
   final FirebaseStorage _storage = FirebaseStorage.instance;
@@ -19,25 +21,47 @@ class TeamPhotoService {
       Logger.info('📸 Seleccionando imagen desde galería...', 'TEAM_PHOTO');
       
       if (kIsWeb) {
-        // En web, usar file_picker con withData para obtener bytes
-        final result = await FilePicker.platform.pickFiles(
-          type: FileType.image,
-          allowMultiple: false,
-          withData: true, // Importante: cargar bytes en web
-        );
+        // En web, usar HTML File API directamente (evita problemas con file_picker.bytes)
+        final completer = Completer<Map<String, dynamic>?>();
         
-        if (result != null && result.files.isNotEmpty) {
-          final file = result.files.first;
-          if (file.bytes == null) {
-            Logger.error('Error: bytes no disponibles', tag: 'TEAM_PHOTO');
-            throw Exception('No se pudieron cargar los datos de la imagen');
+        final uploadInput = html.FileUploadInputElement();
+        uploadInput.accept = 'image/jpeg,image/jpg,image/png,image/webp';
+        uploadInput.click();
+        
+        uploadInput.onChange.listen((event) async {
+          final files = uploadInput.files;
+          if (files == null || files.isEmpty) {
+            Logger.info('❌ Selección cancelada', 'TEAM_PHOTO');
+            completer.complete(null);
+            return;
           }
-          Logger.info('✅ Imagen seleccionada (web): ${file.name}', 'TEAM_PHOTO');
-          return file;
-        } else {
-          Logger.info('❌ Selección cancelada', 'TEAM_PHOTO');
-          return null;
-        }
+          
+          final file = files.first;
+          Logger.info('✅ Archivo seleccionado: ${file.name} (${file.size} bytes)', 'TEAM_PHOTO');
+          
+          // Leer el archivo como bytes
+          final reader = html.FileReader();
+          reader.readAsArrayBuffer(file);
+          
+          reader.onLoadEnd.listen((event) {
+            if (reader.readyState == html.FileReader.DONE) {
+              final bytes = reader.result as Uint8List;
+              Logger.info('✅ Bytes cargados: ${bytes.length}', 'TEAM_PHOTO');
+              completer.complete({
+                'bytes': bytes,
+                'name': file.name,
+                'size': file.size,
+              });
+            }
+          });
+          
+          reader.onError.listen((event) {
+            Logger.error('Error al leer archivo', tag: 'TEAM_PHOTO');
+            completer.completeError('Error al leer el archivo');
+          });
+        });
+        
+        return await completer.future;
       } else {
         // En móvil, usar image_picker
         final XFile? image = await _picker.pickImage(
@@ -98,10 +122,10 @@ class TeamPhotoService {
       String fileName;
       int fileSize;
       
-      if (kIsWeb && image is PlatformFile) {
-        // Web con file_picker
-        fileName = image.name;
-        fileSize = image.size;
+      if (kIsWeb && image is Map<String, dynamic>) {
+        // Web con HTML File API
+        fileName = image['name'] as String;
+        fileSize = image['size'] as int;
       } else if (image is XFile) {
         // Móvil con image_picker
         fileName = image.path;
@@ -140,9 +164,9 @@ class TeamPhotoService {
       
       Uint8List bytes;
       
-      if (kIsWeb && image is PlatformFile) {
-        // Web con file_picker
-        bytes = image.bytes!;
+      if (kIsWeb && image is Map<String, dynamic>) {
+        // Web con HTML File API
+        bytes = image['bytes'] as Uint8List;
       } else if (image is XFile) {
         // Móvil con image_picker
         bytes = await image.readAsBytes();

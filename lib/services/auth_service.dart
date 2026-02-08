@@ -9,6 +9,9 @@ class AuthService {
   final FirebaseAuth _auth = FirebaseAuth.instance;
   final FirebaseFirestore _firestore = FirebaseFirestore.instance;
   final GoogleSignIn _googleSignIn = GoogleSignIn();
+  
+  // Callback para notificar cuando se crea un nuevo perfil
+  Function(String userId)? onProfileCreated;
 
   // Stream de cambios de autenticación
   Stream<User?> get authStateChanges => _auth.authStateChanges();
@@ -136,13 +139,14 @@ class AuthService {
 
   // Verificar y crear perfil si es necesario
   Future<void> _createProfileIfNeeded(UserCredential userCredential) async {
-    final userDoc = await _firestore.collection('users').doc(userCredential.user!.uid).get();
+    final uid = userCredential.user!.uid;
+    final userDoc = await _firestore.collection('users').doc(uid).get();
     
     if (!userDoc.exists) {
-      Logger.auth('Creando perfil para nuevo usuario de Google');
+      Logger.auth('Creando perfil para nuevo usuario de Google: $uid');
       final displayName = userCredential.user?.displayName ?? '';
       final displayNameParts = displayName.split(' ');
-      await _firestore.collection('users').doc(userCredential.user!.uid).set({
+      await _firestore.collection('users').doc(uid).set({
         'nombre': displayNameParts.isNotEmpty ? displayNameParts[0] : '',
         'apellido': displayNameParts.length > 1 ? displayNameParts.sublist(1).join(' ') : '',
         'email': userCredential.user?.email ?? '',
@@ -151,27 +155,33 @@ class AuthService {
         'createdAt': FieldValue.serverTimestamp(),
         'authProvider': 'google',
       });
-      Logger.auth('Perfil creado exitosamente con foto: ${userCredential.user?.photoURL}');
+      Logger.auth('✅ Perfil creado en Firestore');
       
       // Esperar un momento para que Firestore procese el timestamp del servidor
-      await Future.delayed(const Duration(milliseconds: 500));
+      await Future.delayed(const Duration(milliseconds: 800));
       
       // Verificar que el perfil esté disponible
       int retries = 0;
-      while (retries < 5) {
-        final checkDoc = await _firestore.collection('users').doc(userCredential.user!.uid).get();
+      while (retries < 8) {
+        final checkDoc = await _firestore.collection('users').doc(uid).get();
         if (checkDoc.exists && checkDoc.data()?['createdAt'] != null) {
-          Logger.auth('✅ Perfil confirmado y disponible');
+          Logger.auth('✅ Perfil confirmado con createdAt');
+          
+          // CRÍTICO: Notificar al AuthProvider para que cargue el perfil AHORA
+          if (onProfileCreated != null) {
+            Logger.auth('🔔 Llamando callback onProfileCreated');
+            await onProfileCreated!(uid);
+          }
           break;
         }
-        Logger.auth('⏳ Esperando que el perfil esté disponible... intento ${retries + 1}');
-        await Future.delayed(const Duration(milliseconds: 300));
+        Logger.auth('⏳ Esperando createdAt... intento ${retries + 1}/8');
+        await Future.delayed(const Duration(milliseconds: 400));
         retries++;
       }
       
-      // Forzar un refresh del token para que authStateChanges detecte el cambio
+      // Forzar un refresh del token
       await _auth.currentUser?.reload();
-      Logger.auth('🔄 Token de usuario refrescado - perfil debería estar disponible');
+      Logger.auth('🔄 Token refrescado');
     } else {
       // Actualizar foto de Google en cada login (por si cambió)
       final data = userDoc.data() as Map<String, dynamic>?;
