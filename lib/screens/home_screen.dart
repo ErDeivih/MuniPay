@@ -121,9 +121,9 @@ class DashboardScreen extends StatelessWidget {
           stream: firestoreService.getTempPlayers(team.id),
           builder: (context, snapshot) {
             final tempPlayers = snapshot.data ?? [];
-            final realPlayers = teamProvider.teamMembers.length;
-            final totalPlayers = realPlayers + tempPlayers.length;
             final admins = teamProvider.teamMembers.where((m) => m.rol == 'admin').length;
+            final jugadores = teamProvider.teamMembers.where((m) => m.rol != 'admin').length;
+            final totalPlayers = jugadores + tempPlayers.length;
             
             return Column(
               mainAxisSize: MainAxisSize.min,
@@ -139,7 +139,7 @@ class DashboardScreen extends StatelessWidget {
                 const SizedBox(height: 8),
                 Text('Total jugadores: $totalPlayers'),
                 const SizedBox(height: 4),
-                Text('  • Registrados: $realPlayers'),
+                Text('  • Registrados: $jugadores'),
                 const SizedBox(height: 4),
                 Text('  • Temporales: ${tempPlayers.length}'),
                 const SizedBox(height: 8),

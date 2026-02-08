@@ -146,16 +146,18 @@ class _TeamSelectionScreenState extends State<TeamSelectionScreen> {
       floatingActionButton: Column(
         mainAxisAlignment: MainAxisAlignment.end,
         children: [
-          FloatingActionButton(
+          FloatingActionButton.extended(
             heroTag: 'join',
             onPressed: () => _showJoinTeamDialog(context),
-            child: const Icon(Icons.person_add),
+            icon: const Icon(Icons.person_add),
+            label: const Text('Unirse'),
           ),
           const SizedBox(height: 16),
-          FloatingActionButton(
+          FloatingActionButton.extended(
             heroTag: 'create',
             onPressed: () => _showCreateTeamDialog(context),
-            child: const Icon(Icons.add),
+            icon: const Icon(Icons.add),
+            label: const Text('Crear'),
           ),
         ],
       ),
