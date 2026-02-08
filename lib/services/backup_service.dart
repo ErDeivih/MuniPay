@@ -64,6 +64,16 @@ class BackupService {
     ]);
     sheet.appendRow([TextCellValue('')]);
     
+    // Obtener nombre del creador
+    String creadorNombre = 'Desconocido';
+    if (teamData['creadoPor'] != null) {
+      final userDoc = await _firestore.collection('users').doc(teamData['creadoPor']).get();
+      if (userDoc.exists) {
+        final userData = userDoc.data();
+        creadorNombre = userData?['displayName'] ?? userData?['email'] ?? 'Desconocido';
+      }
+    }
+    
     sheet.appendRow([
       TextCellValue('Equipo:'),
       TextCellValue(teamData['name'] ?? 'Sin nombre'),
@@ -75,8 +85,18 @@ class BackupService {
     ]);
     
     sheet.appendRow([
+      TextCellValue('Creado Por:'),
+      TextCellValue(creadorNombre),
+    ]);
+    
+    sheet.appendRow([
       TextCellValue('ID Equipo:'),
       TextCellValue(teamId),
+    ]);
+    
+    sheet.appendRow([
+      TextCellValue('ID Creador:'),
+      TextCellValue(teamData['creadoPor']?.toString() ?? ''),
     ]);
     
     sheet.appendRow([TextCellValue('')]);
@@ -101,7 +121,8 @@ class BackupService {
     sheet.appendRow([
       TextCellValue('ID'),
       TextCellValue('Nombre'),
-      TextCellValue('Creado Por'),
+      TextCellValue('Creado Por ID'),
+      TextCellValue('Creado Por Nombre'),
       TextCellValue('Código Invitación'),
       TextCellValue('Invitación Activa'),
       TextCellValue('Aceptando Miembros'),
@@ -111,10 +132,22 @@ class BackupService {
     final doc = await _firestore.collection('teams').doc(teamId).get();
     if (doc.exists) {
       final data = doc.data()!;
+      
+      // Obtener nombre del creador
+      String creadorNombre = '';
+      if (data['creadoPor'] != null) {
+        final userDoc = await _firestore.collection('users').doc(data['creadoPor']).get();
+        if (userDoc.exists) {
+          final userData = userDoc.data();
+          creadorNombre = userData?['displayName'] ?? userData?['email'] ?? '';
+        }
+      }
+      
       sheet.appendRow([
         TextCellValue(doc.id),
-        TextCellValue(data['nombre']?.toString() ?? ''),
+        TextCellValue(data['name']?.toString() ?? ''),
         TextCellValue(data['creadoPor']?.toString() ?? ''),
+        TextCellValue(creadorNombre),
         TextCellValue(data['invitationCode']?.toString() ?? ''),
         TextCellValue(data['invitationActive']?.toString() ?? 'true'),
         TextCellValue(data['acceptingMembers']?.toString() ?? 'true'),
@@ -183,7 +216,8 @@ class BackupService {
       TextCellValue('Cantidad Multiplicador'),
       TextCellValue('Detalle Cálculo'),
       TextCellValue('Notas'),
-      TextCellValue('Creado Por'),
+      TextCellValue('Creado Por ID'),
+      TextCellValue('Creado Por Nombre'),
       TextCellValue('Fecha'),
     ]);
     
@@ -194,6 +228,17 @@ class BackupService {
     
     for (var doc in snapshot.docs) {
       final data = doc.data();
+      
+      // Obtener nombre de quien creó la multa
+      String creadoPorNombre = '';
+      if (data['creadoPor'] != null) {
+        final userDoc = await _firestore.collection('users').doc(data['creadoPor']).get();
+        if (userDoc.exists) {
+          final userData = userDoc.data();
+          creadoPorNombre = userData?['displayName'] ?? userData?['email'] ?? '';
+        }
+      }
+      
       sheet.appendRow([
         TextCellValue(doc.id),
         TextCellValue(data['teamId']?.toString() ?? ''),
@@ -210,6 +255,7 @@ class BackupService {
         TextCellValue(data['detalleCalculo']?.toString() ?? ''),
         TextCellValue(data['notas']?.toString() ?? ''),
         TextCellValue(data['creadoPor']?.toString() ?? ''),
+        TextCellValue(creadoPorNombre),
         TextCellValue(data['createdAt']?.toDate().toString() ?? ''),
       ]);
     }
@@ -229,7 +275,8 @@ class BackupService {
       TextCellValue('Jugador ID'),
       TextCellValue('Jugador Nombre'),
       TextCellValue('Monto Pagado'),
-      TextCellValue('Registrado Por'),
+      TextCellValue('Registrado Por ID'),
+      TextCellValue('Registrado Por Nombre'),
       TextCellValue('Notas'),
       TextCellValue('Fecha Pago'),
     ]);
@@ -241,6 +288,17 @@ class BackupService {
     
     for (var doc in snapshot.docs) {
       final data = doc.data();
+      
+      // Obtener nombre de quien registró
+      String registradoPorNombre = '';
+      if (data['registradoPor'] != null) {
+        final userDoc = await _firestore.collection('users').doc(data['registradoPor']).get();
+        if (userDoc.exists) {
+          final userData = userDoc.data();
+          registradoPorNombre = userData?['displayName'] ?? userData?['email'] ?? '';
+        }
+      }
+      
       sheet.appendRow([
         TextCellValue(doc.id),
         TextCellValue(data['fineId']?.toString() ?? ''),
@@ -249,6 +307,7 @@ class BackupService {
         TextCellValue(data['jugadorName']?.toString() ?? ''),
         TextCellValue(data['montoPagado']?.toString() ?? '0'),
         TextCellValue(data['registradoPor']?.toString() ?? ''),
+        TextCellValue(registradoPorNombre),
         TextCellValue(data['notas']?.toString() ?? ''),
         TextCellValue(data['fechaPago']?.toDate().toString() ?? ''),
       ]);
@@ -268,7 +327,7 @@ class BackupService {
       TextCellValue('Concepto'),
       TextCellValue('Descripción'),
       TextCellValue('Monto'),
-      TextCellValue('Registrado Por'),
+      TextCellValue('Registrado Por ID'),
       TextCellValue('Registrado Por Nombre'),
       TextCellValue('Fecha'),
     ]);
@@ -280,6 +339,17 @@ class BackupService {
     
     for (var doc in snapshot.docs) {
       final data = doc.data();
+      
+      // Obtener nombre de quien registró
+      String registradoPorNombre = data['registradoPorNombre']?.toString() ?? '';
+      if (registradoPorNombre.isEmpty && data['registradoPor'] != null) {
+        final userDoc = await _firestore.collection('users').doc(data['registradoPor']).get();
+        if (userDoc.exists) {
+          final userData = userDoc.data();
+          registradoPorNombre = userData?['displayName'] ?? userData?['email'] ?? '';
+        }
+      }
+      
       sheet.appendRow([
         TextCellValue(doc.id),
         TextCellValue(data['teamId']?.toString() ?? ''),
@@ -287,7 +357,7 @@ class BackupService {
         TextCellValue(data['descripcion']?.toString() ?? ''),
         TextCellValue(data['monto']?.toString() ?? '0'),
         TextCellValue(data['registradoPor']?.toString() ?? ''),
-        TextCellValue(data['registradoPorNombre']?.toString() ?? ''),
+        TextCellValue(registradoPorNombre),
         TextCellValue(data['fecha']?.toDate().toString() ?? ''),
       ]);
     }
