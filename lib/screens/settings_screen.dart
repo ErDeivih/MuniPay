@@ -826,6 +826,9 @@ class _TeamPhotoSectionState extends State<_TeamPhotoSection> {
       await _photoService.updateTeamPhoto(widget.team.id, image);
 
       if (mounted) {
+        // Esperar un momento para asegurar que Firestore se actualice
+        await Future.delayed(const Duration(milliseconds: 500));
+        
         // Recargar equipo para obtener nueva foto
         final teamProvider = Provider.of<TeamProvider>(context, listen: false);
         final firestoreService = FirestoreService();
@@ -836,6 +839,9 @@ class _TeamPhotoSectionState extends State<_TeamPhotoSection> {
         if (updatedTeamDoc.exists) {
           final updatedTeam = Team.fromFirestore(updatedTeamDoc);
           teamProvider.setCurrentTeam(updatedTeam);
+          
+          // Forzar recarga del widget
+          setState(() {});
         }
 
         ScaffoldMessenger.of(context).showSnackBar(
@@ -944,6 +950,7 @@ class _TeamPhotoSectionState extends State<_TeamPhotoSection> {
             Stack(
               children: [
                 TeamPhotoEditable(
+                  key: ValueKey(widget.team.photoUrl ?? 'no-photo'),
                   photoUrl: widget.team.photoUrl,
                   onTap: _isUploading ? () {} : _showPhotoOptions,
                   size: 120,
