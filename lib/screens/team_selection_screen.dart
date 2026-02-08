@@ -5,6 +5,7 @@ import '../providers/auth_provider.dart';
 import '../providers/team_provider.dart';
 import '../models/models.dart';
 import '../widgets/common_widgets.dart';
+import '../widgets/team_photo_avatar.dart';
 import '../utils/logger.dart';
 import '../utils/error_handler.dart';
 import 'home_screen.dart';
@@ -103,18 +104,10 @@ class _TeamSelectionScreenState extends State<TeamSelectionScreen> {
                 onTap: () => _selectTeam(context, team),
                 child: Row(
                   children: [
-                    Container(
-                      width: 50,
-                      height: 50,
-                      decoration: BoxDecoration(
-                        color: Theme.of(context).primaryColor.withValues(alpha: 0.1),
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-
-                      child: Icon(
-                        Icons.group,
-                        color: Theme.of(context).primaryColor,
-                      ),
+                    TeamPhotoAvatar(
+                      photoUrl: team.photoUrl,
+                      radius: 25,
+                      defaultIcon: Icons.groups,
                     ),
                     const SizedBox(width: 16),
                     Expanded(

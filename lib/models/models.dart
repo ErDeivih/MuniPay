@@ -50,6 +50,8 @@ class Team {
   final String? invitationCode;
   final bool invitationActive;
   final bool acceptingMembers; // Nueva propiedad: permite cerrar equipo
+  final String? photoUrl; // URL de la foto del equipo en Firebase Storage
+  final String? photoPath; // Path en Storage para eliminar
 
   Team({
     required this.id,
@@ -59,6 +61,8 @@ class Team {
     this.invitationCode,
     this.invitationActive = true,
     this.acceptingMembers = true, // Por defecto acepta miembros
+    this.photoUrl,
+    this.photoPath,
   });
 
   factory Team.fromFirestore(DocumentSnapshot doc) {
@@ -71,6 +75,8 @@ class Team {
       invitationCode: data['invitationCode'],
       invitationActive: data['invitationActive'] ?? true,
       acceptingMembers: data['acceptingMembers'] ?? true,
+      photoUrl: data['photoUrl'],
+      photoPath: data['photoPath'],
     );
   }
 
@@ -82,6 +88,8 @@ class Team {
       'invitationCode': invitationCode,
       'invitationActive': invitationActive,
       'acceptingMembers': acceptingMembers,
+      'photoUrl': photoUrl,
+      'photoPath': photoPath,
     };
   }
 }

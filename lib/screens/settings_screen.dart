@@ -1,10 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:image_picker/image_picker.dart';
 import '../providers/auth_provider.dart';
 import '../providers/team_provider.dart';
 import '../services/firestore_service.dart';
 import '../services/backup_service.dart';
+import '../services/team_photo_service.dart';
 // import '../widgets/common_widgets.dart'; // Removed unused import
+import '../widgets/team_photo_avatar.dart';
 import '../models/models.dart';
 import '../utils/error_handler.dart';
 import '../utils/logger.dart';
@@ -77,6 +80,12 @@ class SettingsScreen extends StatelessWidget {
           ],
           
           // Sección "Editar Perfil" eliminada para evitar inconsistencias en registros existentes
+          
+          // Foto del equipo (solo admins)
+          if (teamProvider.isAdmin && teamProvider.currentTeam != null) ...[
+            _TeamPhotoSection(team: teamProvider.currentTeam!),
+            const SizedBox(height: 16),
+          ],
           
           _SettingsSection(
             title: 'Equipo',
@@ -723,6 +732,247 @@ class _SettingsItem extends StatelessWidget {
     );
   }
 }
+
+/// Sección para gestionar la foto del equipo (solo admins)
+class _TeamPhotoSection extends StatefulWidget {
+  final Team team;
+
+  const _TeamPhotoSection({required this.team});
+
+  @override
+  State<_TeamPhotoSection> createState() => _TeamPhotoSectionState();
+}
+
+class _TeamPhotoSectionState extends State<_TeamPhotoSection> {
+  final TeamPhotoService _photoService = TeamPhotoService();
+  bool _isUploading = false;
+
+  Future<void> _showPhotoOptions() async {
+    showModalBottomSheet(
+      context: context,
+      builder: (context) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(
+              leading: const Icon(Icons.photo_library),
+              title: const Text('Elegir de galería'),
+              onTap: () {
+                Navigator.pop(context);
+                _pickImage(ImageSource.gallery);
+              },
+            ),
+            ListTile(
+              leading: const Icon(Icons.camera_alt),
+              title: const Text('Tomar foto'),
+              onTap: () {
+                Navigator.pop(context);
+                _pickImage(ImageSource.camera);
+              },
+            ),
+            if (widget.team.photoUrl != null) ...[
+              const Divider(),
+              ListTile(
+                leading: const Icon(Icons.delete, color: Colors.red),
+                title: const Text('Eliminar foto', style: TextStyle(color: Colors.red)),
+                onTap: () {
+                  Navigator.pop(context);
+                  _deletePhoto();
+                },
+              ),
+            ],
+            const SizedBox(height: 8),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Future<void> _pickImage(ImageSource source) async {
+    try {
+      setState(() => _isUploading = true);
+
+      // Seleccionar imagen
+      final XFile? image = source == ImageSource.gallery
+          ? await _photoService.pickImageFromGallery()
+          : await _photoService.pickImageFromCamera();
+
+      if (image == null) {
+        setState(() => _isUploading = false);
+        return;
+      }
+
+      // Validar imagen
+      final error = await _photoService.validateImage(image);
+      if (error != null && mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(error),
+            backgroundColor: Colors.red,
+          ),
+        );
+        setState(() => _isUploading = false);
+        return;
+      }
+
+      // Subir imagen
+      await _photoService.updateTeamPhoto(widget.team.id, image);
+
+      if (mounted) {
+        // Recargar equipo para obtener nueva foto
+        final teamProvider = Provider.of<TeamProvider>(context, listen: false);
+        final firestoreService = FirestoreService();
+        final updatedTeamDoc = await firestoreService.db
+            .collection('teams')
+            .doc(widget.team.id)
+            .get();
+        if (updatedTeamDoc.exists) {
+          final updatedTeam = Team.fromFirestore(updatedTeamDoc);
+          teamProvider.setCurrentTeam(updatedTeam);
+        }
+
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('✅ Foto actualizada correctamente'),
+            backgroundColor: Colors.green,
+          ),
+        );
+      }
+    } catch (e) {
+      Logger.error('Error al actualizar foto', error: e, tag: 'SETTINGS');
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Error al actualizar foto: ${e.toString()}'),
+            backgroundColor: Colors.red,
+          ),
+        );
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _isUploading = false);
+      }
+    }
+  }
+
+  Future<void> _deletePhoto() async {
+    // Confirmar eliminación
+    final confirm = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Eliminar Foto'),
+        content: const Text('¿Estás seguro que quieres eliminar la foto del equipo?'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Cancelar'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(context, true),
+            style: TextButton.styleFrom(foregroundColor: Colors.red),
+            child: const Text('Eliminar'),
+          ),
+        ],
+      ),
+    );
+
+    if (confirm != true) return;
+
+    try {
+      setState(() => _isUploading = true);
+
+      await _photoService.deleteTeamPhoto(widget.team.id);
+
+      if (mounted) {
+        // Recargar equipo
+        final teamProvider = Provider.of<TeamProvider>(context, listen: false);
+        final firestoreService = FirestoreService();
+        final updatedTeamDoc = await firestoreService.db
+            .collection('teams')
+            .doc(widget.team.id)
+            .get();
+        if (updatedTeamDoc.exists) {
+          final updatedTeam = Team.fromFirestore(updatedTeamDoc);
+          teamProvider.setCurrentTeam(updatedTeam);
+        }
+
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('✅ Foto eliminada correctamente'),
+            backgroundColor: Colors.green,
+          ),
+        );
+      }
+    } catch (e) {
+      Logger.error('Error al eliminar foto', error: e, tag: 'SETTINGS');
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Error al eliminar foto: ${e.toString()}'),
+            backgroundColor: Colors.red,
+          ),
+        );
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _isUploading = false);
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(24),
+        child: Column(
+          children: [
+            Text(
+              'Foto del Equipo',
+              style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                    fontWeight: FontWeight.bold,
+                  ),
+            ),
+            const SizedBox(height: 16),
+            Stack(
+              children: [
+                TeamPhotoEditable(
+                  photoUrl: widget.team.photoUrl,
+                  onTap: _isUploading ? () {} : _showPhotoOptions,
+                  size: 120,
+                ),
+                if (_isUploading)
+                  Positioned.fill(
+                    child: Container(
+                      decoration: BoxDecoration(
+                        color: Colors.black54,
+                        shape: BoxShape.circle,
+                      ),
+                      child: const Center(
+                        child: CircularProgressIndicator(
+                          color: Colors.white,
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+            const SizedBox(height: 16),
+            Text(
+              _isUploading
+                  ? 'Subiendo foto...'
+                  : 'Toca la foto para cambiarla',
+              style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                    color: Colors.grey,
+                  ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 
 // Las implementaciones completas están en archivos separados
 // Ver: sanctions_screen.dart y members_screen.dart

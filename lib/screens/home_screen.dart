@@ -6,6 +6,7 @@ import '../providers/team_provider.dart';
 import '../services/firestore_service.dart';
 import '../models/models.dart';
 import '../widgets/common_widgets.dart';
+import '../widgets/team_photo_avatar.dart';
 import '../utils/logger.dart';
 import 'fines_screen.dart';
 import 'payments_screen.dart';
@@ -89,7 +90,22 @@ class DashboardScreen extends StatelessWidget {
 
     return Scaffold(
       appBar: AppBar(
-        title: Text(teamProvider.currentTeam!.nombre),
+        title: Row(
+          children: [
+            TeamPhotoAvatar(
+              photoUrl: teamProvider.currentTeam!.photoUrl,
+              radius: 18,
+              defaultIcon: Icons.groups,
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Text(
+                teamProvider.currentTeam!.nombre,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
+          ],
+        ),
         actions: [
           IconButton(
             icon: const Icon(Icons.info_outline),
