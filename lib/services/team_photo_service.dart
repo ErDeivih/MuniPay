@@ -19,15 +19,21 @@ class TeamPhotoService {
       Logger.info('📸 Seleccionando imagen desde galería...', 'TEAM_PHOTO');
       
       if (kIsWeb) {
-        // En web, usar file_picker
+        // En web, usar file_picker con withData para obtener bytes
         final result = await FilePicker.platform.pickFiles(
           type: FileType.image,
           allowMultiple: false,
+          withData: true, // Importante: cargar bytes en web
         );
         
         if (result != null && result.files.isNotEmpty) {
-          Logger.info('✅ Imagen seleccionada (web): ${result.files.first.name}', 'TEAM_PHOTO');
-          return result.files.first;
+          final file = result.files.first;
+          if (file.bytes == null) {
+            Logger.error('Error: bytes no disponibles', tag: 'TEAM_PHOTO');
+            throw Exception('No se pudieron cargar los datos de la imagen');
+          }
+          Logger.info('✅ Imagen seleccionada (web): ${file.name}', 'TEAM_PHOTO');
+          return file;
         } else {
           Logger.info('❌ Selección cancelada', 'TEAM_PHOTO');
           return null;

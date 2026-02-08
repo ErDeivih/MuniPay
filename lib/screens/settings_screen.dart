@@ -154,10 +154,20 @@ class SettingsScreen extends StatelessWidget {
                     ),
                   );
 
-                  if (shouldLogout == true && context.mounted) {
-                    await authProvider.signOut();
-                    if (context.mounted) {
-                      Navigator.of(context).pushNamedAndRemoveUntil('/', (route) => false);
+                  if (shouldLogout == true) {
+                    try {
+                      await authProvider.signOut();
+                      // Esperar un momento para que se actualice el estado
+                      await Future.delayed(const Duration(milliseconds: 100));
+                      if (context.mounted) {
+                        Navigator.of(context).pushNamedAndRemoveUntil('/', (route) => false);
+                      }
+                    } catch (e) {
+                      Logger.error('Error al cerrar sesión', error: e, tag: 'SETTINGS');
+                      if (context.mounted) {
+                        // Forzar navegación incluso si hay error
+                        Navigator.of(context).pushNamedAndRemoveUntil('/', (route) => false);
+                      }
                     }
                   }
                 },
