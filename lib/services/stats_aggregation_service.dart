@@ -77,7 +77,7 @@ class StatsAggregationService {
 
         // Actualizar stats del jugador
         final playerStats = Map<String, PlayerStats>.from(stats.playerStats);
-        final playerId = fine.jugadorId;
+        final playerId = fine.jugadorId ?? fine.tempPlayerId ?? 'unknown';
 
         if (playerStats.containsKey(playerId)) {
           final current = playerStats[playerId]!;
@@ -102,20 +102,20 @@ class StatsAggregationService {
 
         // Actualizar stats de sanción
         final sanctionStats = Map<String, SanctionStats>.from(stats.sanctionStats);
-        final sanctionId = fine.sancionId;
+        final sanctionId = fine.sancionId ?? 'unknown';
 
         if (sanctionStats.containsKey(sanctionId)) {
           final current = sanctionStats[sanctionId]!;
           sanctionStats[sanctionId] = SanctionStats(
             sanctionId: sanctionId,
-            sanctionName: fine.sancionNombre,
+            sanctionName: fine.sancionName,
             count: current.count + 1,
             totalAmount: current.totalAmount + fine.monto,
           );
         } else {
           sanctionStats[sanctionId] = SanctionStats(
             sanctionId: sanctionId,
-            sanctionName: fine.sancionNombre,
+            sanctionName: fine.sancionName,
             count: 1,
             totalAmount: fine.monto,
           );
@@ -123,7 +123,7 @@ class StatsAggregationService {
 
         // Actualizar stats mensuales
         final monthlyStats = Map<String, MonthlyStats>.from(stats.monthlyStats);
-        final monthKey = '${fine.fecha.year}-${fine.fecha.month.toString().padLeft(2, '0')}';
+        final monthKey = '${fine.createdAt.year}-${fine.createdAt.month.toString().padLeft(2, '0')}';
 
         if (monthlyStats.containsKey(monthKey)) {
           final current = monthlyStats[monthKey]!;
@@ -251,6 +251,8 @@ class StatsAggregationService {
   }
 
   /// Actualizar stats cuando se crea un gasto
+  /// TODO: Implementar cuando exista el modelo Expense
+  /*
   Future<void> updateStatsOnExpenseCreated(Expense expense) async {
     try {
       final statsRef = _firestore.collection('teamStats').doc(expense.teamId);
@@ -309,6 +311,7 @@ class StatsAggregationService {
       Logger.firebase('Error al actualizar stats: $e', 'ERROR');
     }
   }
+  */
 
   // ==================== RECALCULAR (MANUAL) ====================
 
@@ -329,11 +332,11 @@ class StatsAggregationService {
           .where('teamId', isEqualTo: teamId)
           .get();
 
-      // Leer todos los gastos
-      final expensesSnapshot = await _firestore
-          .collection('expenses')
-          .where('teamId', isEqualTo: teamId)
-          .get();
+      // TODO: Leer gastos cuando exista el modelo Expense
+      // final expensesSnapshot = await _firestore
+      //     .collection('expenses')
+      //     .where('teamId', isEqualTo: teamId)
+      //     .get();
 
       // Calcular stats
       int totalFines = finesSnapshot.docs.length;
@@ -344,11 +347,11 @@ class StatsAggregationService {
 
       // Procesar multas
       for (final doc in finesSnapshot.docs) {
-        final fine = Fine.fromJson(doc.data());
+        final fine = Fine.fromFirestore(doc);
         totalFinesAmount += fine.monto;
 
         // Player stats
-        final playerId = fine.jugadorId;
+        final playerId = fine.jugadorId ?? fine.tempPlayerId ?? 'unknown';
         if (playerStats.containsKey(playerId)) {
           final current = playerStats[playerId]!;
           playerStats[playerId] = PlayerStats(
@@ -371,26 +374,26 @@ class StatsAggregationService {
         }
 
         // Sanction stats
-        final sanctionId = fine.sancionId;
+        final sanctionId = fine.sancionId ?? 'unknown';
         if (sanctionStats.containsKey(sanctionId)) {
           final current = sanctionStats[sanctionId]!;
           sanctionStats[sanctionId] = SanctionStats(
             sanctionId: sanctionId,
-            sanctionName: fine.sancionNombre,
+            sanctionName: fine.sancionName,
             count: current.count + 1,
             totalAmount: current.totalAmount + fine.monto,
           );
         } else {
           sanctionStats[sanctionId] = SanctionStats(
             sanctionId: sanctionId,
-            sanctionName: fine.sancionNombre,
+            sanctionName: fine.sancionName,
             count: 1,
             totalAmount: fine.monto,
           );
         }
 
         // Monthly stats
-        final monthKey = '${fine.fecha.year}-${fine.fecha.month.toString().padLeft(2, '0')}';
+        final monthKey = '${fine.createdAt.year}-${fine.createdAt.month.toString().padLeft(2, '0')}';
         if (monthlyStats.containsKey(monthKey)) {
           final current = monthlyStats[monthKey]!;
           monthlyStats[monthKey] = MonthlyStats(
@@ -420,11 +423,11 @@ class StatsAggregationService {
       double totalPaymentsAmount = 0;
 
       for (final doc in paymentsSnapshot.docs) {
-        final payment = Payment.fromJson(doc.data());
+        final payment = Payment.fromFirestore(doc);
         totalPaymentsAmount += payment.montoPagado;
 
         // Player stats
-        final playerId = payment.jugadorId;
+        final playerId = payment.jugadorId ?? 'unknown';
         if (playerStats.containsKey(playerId)) {
           final current = playerStats[playerId]!;
           playerStats[playerId] = PlayerStats(
@@ -472,39 +475,10 @@ class StatsAggregationService {
         }
       }
 
-      // Procesar gastos
-      int totalExpenses = expensesSnapshot.docs.length;
+      // TODO: Procesar gastos cuando exista el modelo Expense
+      // Por ahora se omite esta sección
+      int totalExpenses = 0;
       double totalExpensesAmount = 0;
-
-      for (final doc in expensesSnapshot.docs) {
-        final expense = Expense.fromJson(doc.data());
-        totalExpensesAmount += expense.monto;
-
-        // Monthly stats
-        final monthKey = '${expense.fecha.year}-${expense.fecha.month.toString().padLeft(2, '0')}';
-        if (monthlyStats.containsKey(monthKey)) {
-          final current = monthlyStats[monthKey]!;
-          monthlyStats[monthKey] = MonthlyStats(
-            month: monthKey,
-            finesCount: current.finesCount,
-            finesAmount: current.finesAmount,
-            paymentsCount: current.paymentsCount,
-            paymentsAmount: current.paymentsAmount,
-            expensesCount: current.expensesCount + 1,
-            expensesAmount: current.expensesAmount + expense.monto,
-          );
-        } else {
-          monthlyStats[monthKey] = MonthlyStats(
-            month: monthKey,
-            finesCount: 0,
-            finesAmount: 0,
-            paymentsCount: 0,
-            paymentsAmount: 0,
-            expensesCount: 1,
-            expensesAmount: expense.monto,
-          );
-        }
-      }
 
       // Guardar stats
       final stats = TeamStats(
