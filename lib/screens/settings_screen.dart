@@ -76,11 +76,14 @@ class SettingsScreen extends StatelessWidget {
           
           // Sección "Editar Perfil" eliminada para evitar inconsistencias en registros existentes
           
-          // Foto del equipo (solo admins)
+          // FOTOS DESHABILITADAS: Región Firebase no permite Storage gratuito
+          // Para habilitar, descomentar las siguientes líneas:
+          /*
           if (teamProvider.isAdmin && teamProvider.currentTeam != null) ...[
             _TeamPhotoSection(team: teamProvider.currentTeam!),
             const SizedBox(height: 16),
           ],
+          */
           
           _SettingsSection(
             title: 'Equipo',

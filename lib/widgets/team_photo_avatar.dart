@@ -17,6 +17,11 @@ class TeamPhotoAvatar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // STORAGE DESHABILITADO: Mostrar siempre placeholder
+    // Para habilitar fotos, descomentar el bloque if y comentar el return directo
+    
+    // return _buildPlaceholder(context); // <- Descomentar para deshabilitar fotos
+    
     if (photoUrl != null && photoUrl!.isNotEmpty) {
       if (kIsWeb) {
         // En web usar Image.network directamente

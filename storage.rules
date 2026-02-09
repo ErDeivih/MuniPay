@@ -1,23 +1,11 @@
 rules_version = '2';
 
+// Reglas mínimas - bucket se creará manualmente desde Firebase Console
 service firebase.storage {
   match /b/{bucket}/o {
-    // Fotos de equipos: solo admins pueden subir/modificar/eliminar
-    match /team-photos/{allPaths=**} {
-      // Todos pueden leer (ver las fotos)
+    match /{allPaths=**} {
       allow read: if true;
-      
-      // Solo admins del equipo pueden escribir (subir/modificar/eliminar)
-      allow write: if request.auth != null && 
-                      isValidImage(request.resource);
-    }
-    
-    // Función helper: validar que sea una imagen válida
-    function isValidImage(resource) {
-      // Solo permitir si el recurso existe (no eliminaciones sin validación)
-      return resource != null &&
-             resource.size < 2 * 1024 * 1024 && // Máximo 2 MB
-             resource.contentType.matches('image/(jpeg|png|webp)');
+      allow write: if request.auth != null;
     }
   }
 }
