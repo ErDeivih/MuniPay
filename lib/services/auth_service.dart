@@ -380,13 +380,11 @@ class AuthService {
     required String userId,
     required String nombre,
     required String apellido,
-    String? usuario,
   }) async {
     try {
       await _firestore.collection('users').doc(userId).update({
         'nombre': nombre,
         'apellido': apellido,
-        'usuario': usuario,
       });
     } catch (e) {
       rethrow;

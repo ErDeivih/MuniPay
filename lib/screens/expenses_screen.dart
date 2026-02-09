@@ -171,7 +171,7 @@ class _ExpensesScreenState extends State<ExpensesScreen> {
                           mainAxisSize: MainAxisSize.min,
                           children: [
                             Text(
-                              '-€${expense.monto.toStringAsFixed(2)}',
+                              '-${expense.monto.toStringAsFixed(2)}€',
                               style: const TextStyle(
                                 fontSize: 18,
                                 fontWeight: FontWeight.bold,
@@ -225,7 +225,7 @@ class _ExpensesScreenState extends State<ExpensesScreen> {
         ),
         const SizedBox(height: 4),
         Text(
-          '€${value.toStringAsFixed(2)}',
+          '${value.toStringAsFixed(2)}€',
           style: TextStyle(
             fontSize: 20,
             fontWeight: FontWeight.bold,
@@ -277,8 +277,8 @@ class _ExpensesScreenState extends State<ExpensesScreen> {
               TextField(
                 controller: _montoController,
                 decoration: const InputDecoration(
-                  labelText: 'Monto (€) *',
-                  prefixText: '€ ',
+                  labelText: 'Monto *',
+                  suffixText: '€',
                 ),
                 keyboardType: const TextInputType.numberWithOptions(decimal: true),
               ),
@@ -353,7 +353,7 @@ class _ExpensesScreenState extends State<ExpensesScreen> {
       if (!context.mounted) return;
       Navigator.pop(context);
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Gasto registrado: $concepto - €${monto.toStringAsFixed(2)}')),
+        SnackBar(content: Text('Gasto registrado: $concepto - ${monto.toStringAsFixed(2)}€')),
       );
       
       // Refrescar estadísticas en home y esta pantalla
@@ -393,8 +393,8 @@ class _ExpensesScreenState extends State<ExpensesScreen> {
               TextField(
                 controller: _montoController,
                 decoration: const InputDecoration(
-                  labelText: 'Monto (€) *',
-                  prefixText: '€ ',
+                  labelText: 'Monto *',
+                  suffixText: '€',
                 ),
                 keyboardType: const TextInputType.numberWithOptions(decimal: true),
               ),
@@ -456,17 +456,22 @@ class _ExpensesScreenState extends State<ExpensesScreen> {
     }
 
     try {
+      final authProvider = Provider.of<AuthProvider>(context, listen: false);
+      final teamProvider = Provider.of<TeamProvider>(context, listen: false);
       await _firestoreService.updateExpense(
         expenseId: expense.id,
+        teamId: teamProvider.currentTeam!.id,
         monto: monto,
         concepto: concepto,
         descripcion: descripcion.isEmpty ? null : descripcion,
+        userId: authProvider.user?.uid,
+        userName: authProvider.userProfile?.nombreCompleto,
       );
 
       if (!context.mounted) return;
       Navigator.pop(context);
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Gasto actualizado: $concepto - €${monto.toStringAsFixed(2)}')),
+        SnackBar(content: Text('Gasto actualizado: $concepto - ${monto.toStringAsFixed(2)}€')),
       );
       
       // Refrescar estadísticas en home y esta pantalla
@@ -486,7 +491,7 @@ class _ExpensesScreenState extends State<ExpensesScreen> {
       context: context,
       builder: (context) => AlertDialog(
         title: const Text('Eliminar Gasto'),
-        content: Text('¿Eliminar el gasto "${expense.concepto}" de €${expense.monto.toStringAsFixed(2)}?'),
+        content: Text('¿Eliminar el gasto "${expense.concepto}" de ${expense.monto.toStringAsFixed(2)}€?'),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context),
@@ -495,7 +500,13 @@ class _ExpensesScreenState extends State<ExpensesScreen> {
           FilledButton(
             onPressed: () async {
               try {
-                await _firestoreService.deleteExpense(expense.id);
+                final authProvider = Provider.of<AuthProvider>(context, listen: false);
+                await _firestoreService.deleteExpense(
+                  expense.id,
+                  userId: authProvider.user?.uid,
+                  userName: authProvider.userProfile?.nombreCompleto,
+                  teamId: expense.teamId,
+                );
                 if (!context.mounted) return;
                 Navigator.pop(context);
                 ScaffoldMessenger.of(context).showSnackBar(

@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+Ôªøimport 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:intl/intl.dart';
 import '../providers/team_provider.dart';
@@ -174,7 +174,7 @@ class _FinesScreenState extends State<FinesScreen> {
                                 style: Theme.of(context).textTheme.bodySmall,
                               ),
                               Text(
-                                'Ä${totalMonto.toStringAsFixed(2)}',
+                                '${totalMonto.toStringAsFixed(2)}‚Ç¨',
                                 style: Theme.of(context).textTheme.titleLarge?.copyWith(
                                   fontWeight: FontWeight.bold,
                                   color: Colors.red,
@@ -189,7 +189,7 @@ class _FinesScreenState extends State<FinesScreen> {
                                 style: Theme.of(context).textTheme.bodySmall,
                               ),
                               Text(
-                                'Ä${totalPagado.toStringAsFixed(2)}',
+                                '${totalPagado.toStringAsFixed(2)}‚Ç¨',
                                 style: Theme.of(context).textTheme.titleLarge?.copyWith(
                                   fontWeight: FontWeight.bold,
                                   color: Colors.green,
@@ -204,7 +204,7 @@ class _FinesScreenState extends State<FinesScreen> {
                                 style: Theme.of(context).textTheme.bodySmall,
                               ),
                               Text(
-                                'Ä${(totalMonto - totalPagado).toStringAsFixed(2)}',
+                                '${(totalMonto - totalPagado).toStringAsFixed(2)}‚Ç¨',
                                 style: Theme.of(context).textTheme.titleLarge?.copyWith(
                                   fontWeight: FontWeight.bold,
                                   color: Colors.orange,
@@ -262,10 +262,10 @@ class _FinesScreenState extends State<FinesScreen> {
                                 Column(
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
-                                    Text('Monto: Ä${fine.monto.toStringAsFixed(2)}'),
-                                    Text('Pagado: Ä${fine.montoPagado.toStringAsFixed(2)}'),
+                                    Text('Monto: ${fine.monto.toStringAsFixed(2)}‚Ç¨'),
+                                    Text('Pagado: ${fine.montoPagado.toStringAsFixed(2)}‚Ç¨'),
                                     Text(
-                                      'Pendiente: Ä${fine.montoPendiente.toStringAsFixed(2)}',
+                                      'Pendiente: ${fine.montoPendiente.toStringAsFixed(2)}‚Ç¨',
                                       style: const TextStyle(fontWeight: FontWeight.bold),
                                     ),
                                   ],
@@ -337,11 +337,11 @@ class _FinesScreenState extends State<FinesScreen> {
                 children: [
                   Text('Jugador: ${fine.jugadorName}'),
                   Text('Sanci√≥n: ${fine.sancionName.isEmpty ? 'Multa manual' : fine.sancionName}'),
-                  Text('Monto: Ä${fine.monto.toStringAsFixed(2)}'),
+                  Text('Monto: ${fine.monto.toStringAsFixed(2)}‚Ç¨'),
                   if (hasPagos) ...[
                     const SizedBox(height: 4),
                     Text(
-                      'Pagado: Ä${fine.montoPagado.toStringAsFixed(2)}',
+                      'Pagado: ${fine.montoPagado.toStringAsFixed(2)}‚Ç¨',
                       style: const TextStyle(
                         color: Colors.orange,
                         fontWeight: FontWeight.bold,
@@ -390,7 +390,12 @@ class _FinesScreenState extends State<FinesScreen> {
 
     if (shouldDelete == true && context.mounted) {
       try {
-        await _firestoreService.deleteFine(fine.id);
+        final authProvider = Provider.of<AuthProvider>(context, listen: false);
+        await _firestoreService.deleteFine(
+          fine.id,
+          userId: authProvider.user?.uid,
+          userName: authProvider.userProfile?.nombreCompleto,
+        );
 
         if (context.mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
@@ -568,11 +573,11 @@ class FineDetailScreen extends StatelessWidget {
                           'Sanci√≥n:',
                           fine.sancionName.isEmpty ? 'Multa manual' : fine.sancionName,
                         ),
-                        _InfoRow('Monto Total:', 'Ä${fine.monto.toStringAsFixed(2)}'),
-                        _InfoRow('Monto Pagado:', 'Ä${fine.montoPagado.toStringAsFixed(2)}'),
+                        _InfoRow('Monto Total:', '${fine.monto.toStringAsFixed(2)}‚Ç¨'),
+                        _InfoRow('Monto Pagado:', '${fine.montoPagado.toStringAsFixed(2)}‚Ç¨'),
                         _InfoRow(
                           'Monto Pendiente:',
-                          'Ä${fine.montoPendiente.toStringAsFixed(2)}',
+                          '${fine.montoPendiente.toStringAsFixed(2)}‚Ç¨',
                           valueStyle: const TextStyle(
                             fontWeight: FontWeight.bold,
                             fontSize: 18,
@@ -639,7 +644,7 @@ class FineDetailScreen extends StatelessWidget {
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
                                   Text(
-                                    'Ä${payment.montoPagado.toStringAsFixed(2)}',
+                                    '${payment.montoPagado.toStringAsFixed(2)}‚Ç¨',
                                     style: Theme.of(context).textTheme.titleMedium?.copyWith(
                                           fontWeight: FontWeight.bold,
                                         ),
@@ -845,7 +850,7 @@ class _NewFineScreenState extends State<NewFineScreen> {
                             return DropdownMenuItem(
                               value: sanction.id,
                               child: Text(
-                                '${sanction.nombre} (${sanction.tieneMultiplicador ? sanction.formatoCompleto : "Ä${sanction.monto}"})'
+                                '${sanction.nombre} (${sanction.tieneMultiplicador ? sanction.formatoCompleto : "${sanction.monto}‚Ç¨"})'
                               ),
                             );
                           }),
@@ -931,12 +936,12 @@ class _NewFineScreenState extends State<NewFineScreen> {
                                     children: [
                                       Expanded(
                                         child: Text(
-                                          'C√°lculo: Ä${_selectedSanction!.monto.toStringAsFixed(2)} + ${_cantidadMultController.text} ${_selectedSanction!.unidadMultiplicador} √ó Ä${_selectedSanction!.valorMultiplicador!.toStringAsFixed(2)}',
+                                          'C√°lculo: ${_selectedSanction!.monto.toStringAsFixed(2)}‚Ç¨ + ${_cantidadMultController.text} ${_selectedSanction!.unidadMultiplicador} √ó ${_selectedSanction!.valorMultiplicador!.toStringAsFixed(2)}‚Ç¨',
                                           style: const TextStyle(fontSize: 12),
                                         ),
                                       ),
                                       Text(
-                                        '= Ä${(_selectedSanction!.monto + (double.parse(_cantidadMultController.text) * _selectedSanction!.valorMultiplicador!)).toStringAsFixed(2)}',
+                                        '= ${(_selectedSanction!.monto + (double.parse(_cantidadMultController.text) * _selectedSanction!.valorMultiplicador!)).toStringAsFixed(2)}‚Ç¨',
                                         style: const TextStyle(
                                           fontWeight: FontWeight.bold,
                                           fontSize: 14,
@@ -1043,10 +1048,10 @@ class _NewFineScreenState extends State<NewFineScreen> {
           double montoMultiplicador = cantidadMult * _selectedSanction!.valorMultiplicador!;
           montoFinal = montoBase + montoMultiplicador;
           
-          detalleCalculo = 'Base: Ä${montoBase.toStringAsFixed(2)} + '
+          detalleCalculo = 'Base: ${montoBase.toStringAsFixed(2)}‚Ç¨ + '
               '${cantidadMult.toStringAsFixed(0)} ${_selectedSanction!.unidadMultiplicador} √ó '
-              'Ä${_selectedSanction!.valorMultiplicador!.toStringAsFixed(2)} = '
-              'Ä${montoFinal.toStringAsFixed(2)}';
+              '${_selectedSanction!.valorMultiplicador!.toStringAsFixed(2)}‚Ç¨ = '
+              '${montoFinal.toStringAsFixed(2)}‚Ç¨';
         }
       }
 
@@ -1062,6 +1067,7 @@ class _NewFineScreenState extends State<NewFineScreen> {
         sancionName: sancionName,
         cantidadMultiplicador: cantidadMult,
         detalleCalculo: detalleCalculo,
+        creadoPorNombre: Provider.of<AuthProvider>(context, listen: false).userProfile?.nombreCompleto,
       );
 
       if (mounted) {

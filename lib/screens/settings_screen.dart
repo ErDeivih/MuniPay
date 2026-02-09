@@ -17,6 +17,7 @@ import '../utils/logger.dart';
 import 'team_selection_screen.dart';
 import 'sanctions_screen.dart';
 import 'members_screen.dart';
+import 'audit_logs_screen.dart';
 
 class SettingsScreen extends StatelessWidget {
   const SettingsScreen({super.key});
@@ -58,15 +59,6 @@ class SettingsScreen extends StatelessWidget {
                             color: Colors.grey,
                           ),
                     ),
-                    if (userProfile.usuario != null) ...[
-                      const SizedBox(height: 4),
-                      Text(
-                        '@${userProfile.usuario}',
-                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                              color: Colors.grey,
-                            ),
-                      ),
-                    ],
                   ],
                 ),
               ),
@@ -81,7 +73,7 @@ class SettingsScreen extends StatelessWidget {
               _SettingsItem(
                 icon: Icons.edit,
                 title: 'Editar Perfil',
-                subtitle: 'Cambiar nombre, apellidos o usuario',
+                subtitle: 'Cambiar nombre y apellidos',
                 onTap: () => _showEditProfileDialog(context),
               ),
             ],
@@ -111,6 +103,11 @@ class SettingsScreen extends StatelessWidget {
                 },
               ),
               if (teamProvider.isAdmin) ...[
+                _ToggleSettingsItem(
+                  icon: Icons.bar_chart,
+                  title: 'Permitir gráficas a jugadores',
+                  teamProvider: teamProvider,
+                ),
                 _SettingsItem(
                   icon: Icons.list,
                   title: 'Catálogo de Sanciones',
@@ -134,6 +131,16 @@ class SettingsScreen extends StatelessWidget {
                   icon: Icons.backup,
                   title: 'Descargar Backup Completo',
                   onTap: () => _exportSummary(context),
+                ),
+                _SettingsItem(
+                  icon: Icons.history,
+                  title: 'Historial de Acciones',
+                  subtitle: 'Ver todas las modificaciones realizadas',
+                  onTap: () => Navigator.of(context).push(
+                    MaterialPageRoute(
+                      builder: (_) => AuditLogsScreen(teamId: teamProvider.currentTeam!.id),
+                    ),
+                  ),
                 ),
               ],
             ],
@@ -214,7 +221,6 @@ class SettingsScreen extends StatelessWidget {
 
     final nombreController = TextEditingController(text: userProfile.nombre);
     final apellidoController = TextEditingController(text: userProfile.apellido);
-    final usuarioController = TextEditingController(text: userProfile.usuario ?? '');
 
     showDialog(
       context: context,
@@ -239,16 +245,6 @@ class SettingsScreen extends StatelessWidget {
                   border: OutlineInputBorder(),
                 ),
               ),
-              const SizedBox(height: 16),
-              TextField(
-                controller: usuarioController,
-                decoration: const InputDecoration(
-                  labelText: 'Usuario (opcional)',
-                  hintText: 'ej: juanperez',
-                  border: OutlineInputBorder(),
-                  prefixText: '@',
-                ),
-              ),
               const SizedBox(height: 8),
               const Text(
                 'Al cambiar tu nombre, se actualizará en todos los equipos.',
@@ -266,7 +262,6 @@ class SettingsScreen extends StatelessWidget {
             onPressed: () async {
               final nombre = nombreController.text.trim();
               final apellido = apellidoController.text.trim();
-              final usuario = usuarioController.text.trim();
 
               if (nombre.isEmpty || apellido.isEmpty) {
                 ErrorHandler.showErrorSnackbar(context, 'Nombre y apellidos son obligatorios');
@@ -278,7 +273,6 @@ class SettingsScreen extends StatelessWidget {
                 await authProvider.updateProfile(
                   nombre: nombre,
                   apellido: apellido,
-                  usuario: usuario.isEmpty ? null : usuario,
                 );
 
                 // 2. Actualizar userName en TODOS los teamMembers del usuario
@@ -806,6 +800,45 @@ class SettingsScreen extends StatelessWidget {
     }
   }
 
+  Future<void> _toggleJugadoresVerGraficas(
+    BuildContext context,
+    TeamProvider teamProvider,
+    bool newValue,
+  ) async {
+    try {
+      final teamId = teamProvider.currentTeam?.id;
+      if (teamId == null) return;
+
+      await FirestoreService.updateTeamField(
+        teamId: teamId,
+        field: 'jugadoresVerGraficas',
+        value: newValue,
+      );
+
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              newValue
+                  ? 'Los jugadores ahora pueden ver las gráficas'
+                  : 'Solo los admins pueden ver las gráficas',
+            ),
+            backgroundColor: Colors.green,
+          ),
+        );
+      }
+    } catch (e) {
+      Logger.error('Error al actualizar permiso de gráficas', error: e, tag: 'SETTINGS');
+      if (context.mounted) {
+        ErrorHandler.handleError(
+          context,
+          e,
+          customMessage: 'Error al actualizar la configuración',
+        );
+      }
+    }
+  }
+
   String _getLinkedProvidersText(AuthProvider authProvider) {
     final providers = authProvider.getLinkedProviders();
     if (providers.isEmpty) return 'Ninguno';
@@ -1152,6 +1185,7 @@ class _SettingsItem extends StatelessWidget {
   final String? subtitle;
   final VoidCallback onTap;
   final Color? textColor;
+  final Widget? trailing;
 
   const _SettingsItem({
     required this.icon,
@@ -1159,6 +1193,7 @@ class _SettingsItem extends StatelessWidget {
     this.subtitle,
     required this.onTap,
     this.textColor,
+    this.trailing,
   });
 
   @override
@@ -1175,8 +1210,104 @@ class _SettingsItem extends StatelessWidget {
               style: const TextStyle(fontSize: 12, color: Colors.grey),
             )
           : null,
-      trailing: const Icon(Icons.chevron_right),
+      trailing: trailing ?? const Icon(Icons.chevron_right),
       onTap: onTap,
+    );
+  }
+}
+
+/// Widget stateful para el toggle de gráficas con actualización inmediata
+class _ToggleSettingsItem extends StatefulWidget {
+  final IconData icon;
+  final String title;
+  final TeamProvider teamProvider;
+
+  const _ToggleSettingsItem({
+    required this.icon,
+    required this.title,
+    required this.teamProvider,
+  });
+
+  @override
+  State<_ToggleSettingsItem> createState() => _ToggleSettingsItemState();
+}
+
+class _ToggleSettingsItemState extends State<_ToggleSettingsItem> {
+  bool _isLoading = false;
+
+  Future<void> _toggle(bool newValue) async {
+    if (_isLoading) return;
+    
+    setState(() {
+      _isLoading = true;
+    });
+
+    try {
+      final teamId = widget.teamProvider.currentTeam?.id;
+      if (teamId == null) return;
+
+      await FirestoreService.updateTeamField(
+        teamId: teamId,
+        field: 'jugadoresVerGraficas',
+        value: newValue,
+      );
+
+      // Recargar el equipo para actualizar el estado del switch
+      await widget.teamProvider.loadTeamById(teamId);
+
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              newValue
+                  ? 'Los jugadores ahora pueden ver las gráficas'
+                  : 'Solo los admins pueden ver las gráficas',
+            ),
+            backgroundColor: Colors.green,
+          ),
+        );
+      }
+    } catch (e) {
+      Logger.error('Error al actualizar permiso de gráficas', error: e, tag: 'SETTINGS');
+      if (mounted) {
+        ErrorHandler.handleError(
+          context,
+          e,
+          customMessage: 'Error al actualizar la configuración',
+        );
+      }
+    } finally {
+      if (mounted) {
+        setState(() {
+          _isLoading = false;
+        });
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final currentValue = widget.teamProvider.currentTeam?.jugadoresVerGraficas ?? false;
+    
+    return ListTile(
+      leading: Icon(widget.icon),
+      title: Text(widget.title),
+      subtitle: Text(
+        currentValue
+            ? 'Los jugadores pueden ver las gráficas'
+            : 'Solo los admins pueden ver las gráficas',
+        style: const TextStyle(fontSize: 12, color: Colors.grey),
+      ),
+      trailing: _isLoading
+          ? const SizedBox(
+              width: 24,
+              height: 24,
+              child: CircularProgressIndicator(strokeWidth: 2),
+            )
+          : Switch(
+              value: currentValue,
+              onChanged: _toggle,
+            ),
     );
   }
 }

@@ -144,7 +144,6 @@ class AuthProvider with ChangeNotifier {
   Future<void> updateProfile({
     required String nombre,
     required String apellido,
-    String? usuario,
   }) async {
     if (_user == null) return;
     
@@ -153,7 +152,6 @@ class AuthProvider with ChangeNotifier {
         userId: _user!.uid,
         nombre: nombre,
         apellido: apellido,
-        usuario: usuario,
       );
       await _loadUserProfile(_user!.uid);
     } catch (e) {

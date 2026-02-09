@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+ï»¿import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:intl/intl.dart';
 import '../providers/team_provider.dart';
@@ -149,7 +149,7 @@ class _PaymentsScreenState extends State<PaymentsScreen> {
                             style: Theme.of(context).textTheme.bodySmall,
                           ),
                           Text(
-                            '€${totalPagado.toStringAsFixed(2)}',
+                            '${totalPagado.toStringAsFixed(2)}â‚¬',
                             style: Theme.of(context).textTheme.headlineMedium?.copyWith(
                               fontWeight: FontWeight.bold,
                               color: Colors.green,
@@ -216,7 +216,7 @@ class _PaymentsScreenState extends State<PaymentsScreen> {
                                   ),
                                   const SizedBox(width: 8),
                                   Text(
-                                    '€${payment.montoPagado.toStringAsFixed(2)}',
+                                    '${payment.montoPagado.toStringAsFixed(2)}â‚¬',
                                     style: Theme.of(context).textTheme.titleLarge?.copyWith(
                                           fontWeight: FontWeight.bold,
                                           color: Colors.green,
@@ -349,7 +349,7 @@ class _PaymentsScreenState extends State<PaymentsScreen> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text('Jugador: ${payment.jugadorName}'),
-                  Text('Monto: €${payment.montoPagado.toStringAsFixed(2)}'),
+                  Text('Monto: ${payment.montoPagado.toStringAsFixed(2)}â‚¬'),
                   Text('Fecha: ${DateFormat('dd/MM/yyyy HH:mm').format(payment.fechaPago)}'),
                 ],
               ),
@@ -392,7 +392,12 @@ class _PaymentsScreenState extends State<PaymentsScreen> {
 
     if (shouldDelete == true && context.mounted) {
       try {
-        await _firestoreService.deletePayment(payment.id);
+        final authProvider = Provider.of<AuthProvider>(context, listen: false);
+        await _firestoreService.deletePayment(
+          payment.id,
+          userId: authProvider.user?.uid,
+          userName: authProvider.userProfile?.nombreCompleto,
+        );
 
         if (context.mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
@@ -601,7 +606,7 @@ class _RegisterPaymentScreenState extends State<RegisterPaymentScreen> {
                     return DropdownMenuItem(
                       value: fine.id,
                       child: Text(
-                        '${fine.sancionName.isEmpty ? "Multa manual" : fine.sancionName} - Pendiente: €${fine.montoPendiente.toStringAsFixed(2)}',
+                        '${fine.sancionName.isEmpty ? "Multa manual" : fine.sancionName} - Pendiente: ${fine.montoPendiente.toStringAsFixed(2)}â‚¬',
                       ),
                     );
                   }).toList(),
@@ -716,6 +721,7 @@ class _RegisterPaymentScreenState extends State<RegisterPaymentScreen> {
         montoPagado: double.parse(_montoController.text),
         registradoPor: authProvider.user!.uid,
         jugadorName: jugadorName,
+        registradoPorNombre: authProvider.userProfile?.nombreCompleto,
       );
 
       if (mounted) {
