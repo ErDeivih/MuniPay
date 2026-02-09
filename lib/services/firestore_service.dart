@@ -1261,6 +1261,124 @@ class FirestoreService {
         });
   }
 
+  // ==================== DUPLICACIÓN DE MULTAS ====================
+
+  /// Duplicar el monto de una multa (para jugadores morosos)
+  Future<void> duplicateFine({
+    required String fineId,
+    required String userId,
+    required String userName,
+  }) async {
+    try {
+      Logger.debug('Duplicando multa $fineId por $userName', 'FINE');
+
+      // Obtener la multa actual
+      DocumentSnapshot fineDoc = await _firestore.collection('fines').doc(fineId).get();
+      if (!fineDoc.exists) throw Exception('Multa no encontrada');
+
+      Fine fine = Fine.fromFirestore(fineDoc);
+
+      // Calcular nuevo monto (el doble del actual)
+      double nuevoMonto = fine.monto * 2;
+      double nuevoMontoPendiente = nuevoMonto - fine.montoPagado;
+
+      // Crear entrada en historial
+      Map<String, dynamic> nuevaEntradaHistorial = {
+        'accion': 'duplicar',
+        'montoAnterior': fine.monto,
+        'montoNuevo': nuevoMonto,
+        'fecha': FieldValue.serverTimestamp(),
+        'realizadoPor': userId,
+        'realizadoPorNombre': userName,
+        'vecesDuplicada': fine.vecesDuplicada,
+      };
+
+      // Actualizar historial
+      List<Map<String, dynamic>> nuevoHistorial = List.from(fine.historialDuplicaciones);
+      nuevoHistorial.add(nuevaEntradaHistorial);
+
+      // Actualizar multa
+      await _firestore.collection('fines').doc(fineId).update({
+        'monto': nuevoMonto,
+        'montoPendiente': nuevoMontoPendiente,
+        'vecesDuplicada': fine.vecesDuplicada + 1,
+        'historialDuplicaciones': nuevoHistorial,
+      });
+
+      Logger.firebase('Multa duplicada: ${fine.monto}€ → $nuevoMonto€', 'FINE');
+    } catch (e) {
+      Logger.error('Error duplicando multa', error: e, tag: 'FINE');
+      rethrow;
+    }
+  }
+
+  /// Deshacer última duplicación (volver al monto anterior)
+  Future<void> undoDuplicateFine({
+    required String fineId,
+    required String userId,
+    required String userName,
+  }) async {
+    try {
+      Logger.debug('Deshaciendo duplicación de multa $fineId', 'FINE');
+
+      // Obtener la multa actual
+      DocumentSnapshot fineDoc = await _firestore.collection('fines').doc(fineId).get();
+      if (!fineDoc.exists) throw Exception('Multa no encontrada');
+
+      Fine fine = Fine.fromFirestore(fineDoc);
+
+      // Verificar que haya duplicaciones que deshacer
+      if (fine.vecesDuplicada == 0 || fine.historialDuplicaciones.isEmpty) {
+        throw Exception('No hay duplicaciones para deshacer');
+      }
+
+      // Obtener última entrada del historial
+      Map<String, dynamic> ultimaDuplicacion = fine.historialDuplicaciones.last;
+      double montoAnterior = (ultimaDuplicacion['montoAnterior'] ?? fine.montoOriginal).toDouble();
+      
+      // Calcular nuevo monto pendiente
+      double nuevoMontoPendiente = montoAnterior - fine.montoPagado;
+      if (nuevoMontoPendiente < 0) nuevoMontoPendiente = 0;
+
+      // Actualizar estado según el nuevo monto pendiente
+      String nuevoEstado = 'pendiente';
+      if (nuevoMontoPendiente <= 0) {
+        nuevoEstado = 'pagada';
+      } else if (fine.montoPagado > 0) {
+        nuevoEstado = 'parcial';
+      }
+
+      // Crear entrada en historial
+      Map<String, dynamic> nuevaEntradaHistorial = {
+        'accion': 'deshacer',
+        'montoAnterior': fine.monto,
+        'montoNuevo': montoAnterior,
+        'fecha': FieldValue.serverTimestamp(),
+        'realizadoPor': userId,
+        'realizadoPorNombre': userName,
+        'vecesDuplicada': fine.vecesDuplicada - 1,
+      };
+
+      // Actualizar historial (agregar nueva entrada)
+      List<Map<String, dynamic>> nuevoHistorial = List.from(fine.historialDuplicaciones);
+      nuevoHistorial.add(nuevaEntradaHistorial);
+
+      // Actualizar multa
+      await _firestore.collection('fines').doc(fineId).update({
+        'monto': montoAnterior,
+        'montoPendiente': nuevoMontoPendiente,
+        'estado': nuevoEstado,
+        'vecesDuplicada': fine.vecesDuplicada - 1,
+        'historialDuplicaciones': nuevoHistorial,
+      });
+
+      Logger.firebase('Duplicación deshecha: ${fine.monto}€ → $montoAnterior€', 'FINE');
+    } catch (e) {
+      Logger.error('Error deshaciendo duplicación', error: e, tag: 'FINE');
+      rethrow;
+    }
+  }
+
   // ==================== EXPORTACIÓN ====================
 
   // Obtener todas las multas para exportar

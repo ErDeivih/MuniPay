@@ -282,6 +282,11 @@ class Fine {
   // Campos para sistema de modificadores
   final double? cantidadMultiplicador; // ej: 15 minutos, 2 prendas
   final String? detalleCalculo; // "Base: $0.50 + 15 min × $0.10 = $2.00"
+  
+  // Campos para sistema de duplicación
+  final int vecesDuplicada; // Cuántas veces se ha duplicado (0, 1, 2...)
+  final double montoOriginal; // Monto inicial antes de duplicar
+  final List<Map<String, dynamic>> historialDuplicaciones; // Registro de cambios
 
   Fine({
     required this.id,
@@ -300,7 +305,11 @@ class Fine {
     this.sancionName = '',
     this.cantidadMultiplicador,
     this.detalleCalculo,
-  });
+    this.vecesDuplicada = 0,
+    double? montoOriginal,
+    List<Map<String, dynamic>>? historialDuplicaciones,
+  })  : montoOriginal = montoOriginal ?? monto,
+        historialDuplicaciones = historialDuplicaciones ?? [];
 
   factory Fine.fromFirestore(DocumentSnapshot doc) {
     Map<String, dynamic> data = doc.data() as Map<String, dynamic>;
@@ -323,6 +332,13 @@ class Fine {
           ? (data['cantidadMultiplicador'] as num).toDouble()
           : null,
       detalleCalculo: data['detalleCalculo'],
+      vecesDuplicada: data['vecesDuplicada'] ?? 0,
+      montoOriginal: data['montoOriginal'] != null
+          ? (data['montoOriginal'] as num).toDouble()
+          : null,
+      historialDuplicaciones: data['historialDuplicaciones'] != null
+          ? List<Map<String, dynamic>>.from(data['historialDuplicaciones'])
+          : null,
     );
   }
 
@@ -343,6 +359,9 @@ class Fine {
       'sancionName': sancionName,
       'cantidadMultiplicador': cantidadMultiplicador,
       'detalleCalculo': detalleCalculo,
+      'vecesDuplicada': vecesDuplicada,
+      'montoOriginal': montoOriginal,
+      'historialDuplicaciones': historialDuplicaciones,
     };
   }
 

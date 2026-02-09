@@ -514,14 +514,25 @@ class _FinesScreenState extends State<FinesScreen> {
   }
 }
 
-class FineDetailScreen extends StatelessWidget {
+class FineDetailScreen extends StatefulWidget {
   final String fineId;
-  final FirestoreService _firestoreService = FirestoreService();
 
-  FineDetailScreen({super.key, required this.fineId});
+  const FineDetailScreen({super.key, required this.fineId});
+
+  @override
+  State<FineDetailScreen> createState() => _FineDetailScreenState();
+}
+
+class _FineDetailScreenState extends State<FineDetailScreen> {
+  final FirestoreService _firestoreService = FirestoreService();
+  bool _isProcessing = false;
 
   @override
   Widget build(BuildContext context) {
+    final authProvider = Provider.of<AuthProvider>(context, listen: false);
+    final teamProvider = Provider.of<TeamProvider>(context, listen: false);
+    final isAdmin = teamProvider.isAdmin;
+
     return Scaffold(
       appBar: AppBar(
         title: const Text('Detalle de Multa'),
@@ -593,10 +604,124 @@ class FineDetailScreen extends StatelessWidget {
                           const SizedBox(height: 4),
                           Text(fine.notas!),
                         ],
+                        
+                        // Mostrar información de duplicación
+                        if (fine.vecesDuplicada > 0) ...[
+                          const Divider(height: 24),
+                          Container(
+                            padding: const EdgeInsets.all(12),
+                            decoration: BoxDecoration(
+                              color: Colors.orange.withOpacity(0.1),
+                              borderRadius: BorderRadius.circular(8),
+                              border: Border.all(color: Colors.orange),
+                            ),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Row(
+                                  children: [
+                                    const Icon(Icons.warning_amber, color: Colors.orange, size: 20),
+                                    const SizedBox(width: 8),
+                                    Text(
+                                      'Multa Duplicada ${fine.vecesDuplicada}x',
+                                      style: const TextStyle(
+                                        fontWeight: FontWeight.bold,
+                                        color: Colors.orange,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                                const SizedBox(height: 8),
+                                Text(
+                                  'Monto original: €${fine.montoOriginal.toStringAsFixed(2)}',
+                                  style: Theme.of(context).textTheme.bodySmall,
+                                ),
+                                Text(
+                                  'Monto actual: €${fine.monto.toStringAsFixed(2)}',
+                                  style: const TextStyle(fontWeight: FontWeight.bold),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                        
+                        // Botones de duplicación (solo admins)
+                        if (isAdmin && fine.montoPendiente > 0) ...[
+                          const SizedBox(height: 16),
+                          Row(
+                            children: [
+                              if (fine.vecesDuplicada > 0)
+                                Expanded(
+                                  child: OutlinedButton.icon(
+                                    onPressed: _isProcessing ? null : () => _undoDuplicate(fine),
+                                    icon: const Icon(Icons.undo),
+                                    label: const Text('Deshacer'),
+                                    style: OutlinedButton.styleFrom(
+                                      foregroundColor: Colors.blue,
+                                    ),
+                                  ),
+                                ),
+                              if (fine.vecesDuplicada > 0) const SizedBox(width: 8),
+                              Expanded(
+                                child: ElevatedButton.icon(
+                                  onPressed: _isProcessing ? null : () => _duplicateFine(fine),
+                                  icon: const Icon(Icons.warning),
+                                  label: Text(fine.vecesDuplicada == 0 ? 'Duplicar' : 'Duplicar x${fine.vecesDuplicada + 1}'),
+                                  style: ElevatedButton.styleFrom(
+                                    backgroundColor: Colors.orange,
+                                    foregroundColor: Colors.white,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ],
                       ],
                     ),
                   ),
                 ),
+                
+                // Historial de duplicaciones
+                if (fine.historialDuplicaciones.isNotEmpty) ...[
+                  const SizedBox(height: 16),
+                  Text(
+                    'Historial de Duplicaciones',
+                    style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                          fontWeight: FontWeight.bold,
+                        ),
+                  ),
+                  const SizedBox(height: 8),
+                  Card(
+                    child: ListView.separated(
+                      shrinkWrap: true,
+                      physics: const NeverScrollableScrollPhysics(),
+                      itemCount: fine.historialDuplicaciones.length,
+                      separatorBuilder: (_, __) => const Divider(height: 1),
+                      itemBuilder: (context, index) {
+                        final entry = fine.historialDuplicaciones[index];
+                        final accion = entry['accion'] ?? 'duplicar';
+                        final isDuplicar = accion == 'duplicar';
+                        
+                        return ListTile(
+                          leading: Icon(
+                            isDuplicar ? Icons.arrow_upward : Icons.arrow_downward,
+                            color: isDuplicar ? Colors.red : Colors.green,
+                          ),
+                          title: Text(
+                            isDuplicar 
+                              ? 'Duplicada: €${(entry['montoAnterior'] ?? 0).toStringAsFixed(2)} → €${(entry['montoNuevo'] ?? 0).toStringAsFixed(2)}'
+                              : 'Deshecha: €${(entry['montoAnterior'] ?? 0).toStringAsFixed(2)} → €${(entry['montoNuevo'] ?? 0).toStringAsFixed(2)}',
+                          ),
+                          subtitle: Text(
+                            'Por: ${entry['realizadoPorNombre'] ?? 'Admin'}',
+                          ),
+                          dense: true,
+                        );
+                      },
+                    ),
+                  ),
+                ],
+                
                 const SizedBox(height: 16),
                 Text(
                   'Historial de Pagos',
@@ -606,7 +731,7 @@ class FineDetailScreen extends StatelessWidget {
                 ),
                 const SizedBox(height: 8),
                 StreamBuilder<List<Payment>>(
-                  stream: _firestoreService.getFinePayments(fineId),
+                  stream: _firestoreService.getFinePayments(widget.fineId),
                   builder: (context, snapshot) {
                     if (snapshot.connectionState == ConnectionState.waiting) {
                       return const LoadingWidget();
@@ -666,9 +791,212 @@ class FineDetailScreen extends StatelessWidget {
     );
   }
 
+  Future<void> _duplicateFine(Fine fine) async {
+    final authProvider = Provider.of<AuthProvider>(context, listen: false);
+    
+    // Confirmar acción
+    final confirm = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Duplicar Multa'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              fine.vecesDuplicada == 0
+                ? '¿Duplicar el monto de esta multa por impago?'
+                : '¿Volver a duplicar esta multa?',
+            ),
+            const SizedBox(height: 16),
+            Container(
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: Colors.orange.withOpacity(0.1),
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Monto actual: €${fine.monto.toStringAsFixed(2)}',
+                    style: const TextStyle(fontWeight: FontWeight.bold),
+                  ),
+                  const Icon(Icons.arrow_downward, size: 20, color: Colors.orange),
+                  Text(
+                    'Monto nuevo: €${(fine.monto * 2).toStringAsFixed(2)}',
+                    style: const TextStyle(
+                      fontWeight: FontWeight.bold,
+                      color: Colors.orange,
+                      fontSize: 16,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 8),
+            const Text(
+              'Esta acción quedará registrada en el historial.',
+              style: TextStyle(fontSize: 12, fontStyle: FontStyle.italic),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Cancelar'),
+          ),
+          ElevatedButton(
+            onPressed: () => Navigator.pop(context, true),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: Colors.orange,
+              foregroundColor: Colors.white,
+            ),
+            child: const Text('Duplicar'),
+          ),
+        ],
+      ),
+    );
+
+    if (confirm != true) return;
+
+    setState(() => _isProcessing = true);
+
+    try {
+      await _firestoreService.duplicateFine(
+        fineId: widget.fineId,
+        userId: authProvider.user!.uid,
+        userName: authProvider.userProfile?.nombreCompleto ?? 'Admin',
+      );
+
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Multa duplicada correctamente'),
+            backgroundColor: Colors.orange,
+          ),
+        );
+        // Recargar pantalla
+        setState(() {});
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Error: ${e.toString()}'),
+            backgroundColor: Colors.red,
+          ),
+        );
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _isProcessing = false);
+      }
+    }
+  }
+
+  Future<void> _undoDuplicate(Fine fine) async {
+    final authProvider = Provider.of<AuthProvider>(context, listen: false);
+    
+    // Obtener última entrada del historial para mostrar información
+    final ultimaDuplicacion = fine.historialDuplicaciones.isNotEmpty
+        ? fine.historialDuplicaciones.last
+        : null;
+    final montoAnterior = ultimaDuplicacion != null
+        ? (ultimaDuplicacion['montoAnterior'] ?? fine.montoOriginal).toDouble()
+        : fine.montoOriginal;
+    
+    // Confirmar acción
+    final confirm = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Deshacer Duplicación'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text('¿Volver al monto anterior?'),
+            const SizedBox(height: 16),
+            Container(
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: Colors.blue.withOpacity(0.1),
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Monto actual: €${fine.monto.toStringAsFixed(2)}',
+                    style: const TextStyle(fontWeight: FontWeight.bold),
+                  ),
+                  const Icon(Icons.arrow_downward, size: 20, color: Colors.blue),
+                  Text(
+                    'Monto anterior: €${montoAnterior.toStringAsFixed(2)}',
+                    style: const TextStyle(
+                      fontWeight: FontWeight.bold,
+                      color: Colors.blue,
+                      fontSize: 16,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Cancelar'),
+          ),
+          ElevatedButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Deshacer'),
+          ),
+        ],
+      ),
+    );
+
+    if (confirm != true) return;
+
+    setState(() => _isProcessing = true);
+
+    try {
+      await _firestoreService.undoDuplicateFine(
+        fineId: widget.fineId,
+        userId: authProvider.user!.uid,
+        userName: authProvider.userProfile?.nombreCompleto ?? 'Admin',
+      );
+
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Duplicación deshecha correctamente'),
+            backgroundColor: Colors.green,
+          ),
+        );
+        // Recargar pantalla
+        setState(() {});
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Error: ${e.toString()}'),
+            backgroundColor: Colors.red,
+          ),
+        );
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _isProcessing = false);
+      }
+    }
+  }
+
   Future<Fine?> _getFine() async {
     try {
-      final doc = await _firestoreService.db.collection('fines').doc(fineId).get();
+      final doc = await _firestoreService.db.collection('fines').doc(widget.fineId).get();
       if (doc.exists) {
         return Fine.fromFirestore(doc);
       }
