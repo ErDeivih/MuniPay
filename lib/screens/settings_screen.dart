@@ -74,7 +74,19 @@ class SettingsScreen extends StatelessWidget {
             const SizedBox(height: 16),
           ],
           
-          // Sección "Editar Perfil" eliminada para evitar inconsistencias en registros existentes
+          // Editar Perfil
+          _SettingsSection(
+            title: 'Perfil',
+            items: [
+              _SettingsItem(
+                icon: Icons.edit,
+                title: 'Editar Perfil',
+                subtitle: 'Cambiar nombre, apellidos o usuario',
+                onTap: () => _showEditProfileDialog(context),
+              ),
+            ],
+          ),
+          const SizedBox(height: 16),
           
           // FOTOS DESHABILITADAS: Región Firebase no permite Storage gratuito
           // Para habilitar, descomentar las siguientes líneas:
@@ -191,6 +203,116 @@ class SettingsScreen extends StatelessWidget {
   }
 
   // Función _showEditProfileDialog eliminada - causaba inconsistencias en registros existentes
+  
+  void _showEditProfileDialog(BuildContext context) {
+    final authProvider = Provider.of<AuthProvider>(context, listen: false);
+    final teamProvider = Provider.of<TeamProvider>(context, listen: false);
+    final firestoreService = FirestoreService();
+    final userProfile = authProvider.userProfile;
+
+    if (userProfile == null) return;
+
+    final nombreController = TextEditingController(text: userProfile.nombre);
+    final apellidoController = TextEditingController(text: userProfile.apellido);
+    final usuarioController = TextEditingController(text: userProfile.usuario ?? '');
+
+    showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Editar Perfil'),
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextField(
+                controller: nombreController,
+                decoration: const InputDecoration(
+                  labelText: 'Nombre *',
+                  border: OutlineInputBorder(),
+                ),
+              ),
+              const SizedBox(height: 16),
+              TextField(
+                controller: apellidoController,
+                decoration: const InputDecoration(
+                  labelText: 'Apellidos *',
+                  border: OutlineInputBorder(),
+                ),
+              ),
+              const SizedBox(height: 16),
+              TextField(
+                controller: usuarioController,
+                decoration: const InputDecoration(
+                  labelText: 'Usuario (opcional)',
+                  hintText: 'ej: juanperez',
+                  border: OutlineInputBorder(),
+                  prefixText: '@',
+                ),
+              ),
+              const SizedBox(height: 8),
+              const Text(
+                'Al cambiar tu nombre, se actualizará en todos los equipos.',
+                style: TextStyle(fontSize: 12, color: Colors.grey),
+              ),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(),
+            child: const Text('Cancelar'),
+          ),
+          TextButton(
+            onPressed: () async {
+              final nombre = nombreController.text.trim();
+              final apellido = apellidoController.text.trim();
+              final usuario = usuarioController.text.trim();
+
+              if (nombre.isEmpty || apellido.isEmpty) {
+                ErrorHandler.showErrorSnackbar(context, 'Nombre y apellidos son obligatorios');
+                return;
+              }
+
+              try {
+                // 1. Actualizar perfil en users collection
+                await authProvider.updateProfile(
+                  nombre: nombre,
+                  apellido: apellido,
+                  usuario: usuario.isEmpty ? null : usuario,
+                );
+
+                // 2. Actualizar userName en TODOS los teamMembers del usuario
+                final newUserName = '$nombre $apellido';
+                await firestoreService.updateUserNameInAllTeams(
+                  userId: userProfile.id,
+                  newUserName: newUserName,
+                );
+
+                if (context.mounted) {
+                  Navigator.of(context).pop();
+                  ErrorHandler.showSuccessSnackbar(context, 'Perfil actualizado correctamente');
+                  
+                  // Recargar perfil
+                  await authProvider.reloadUserProfile();
+                  
+                  // Recargar miembros del equipo para reflejar el cambio
+                  if (teamProvider.currentTeam != null) {
+                    teamProvider.notifyListeners();
+                  }
+                }
+              } catch (e) {
+                Logger.error('Error actualizando perfil', error: e, tag: 'SETTINGS');
+                if (context.mounted) {
+                  ErrorHandler.handleError(context, e, customMessage: 'Error al actualizar perfil');
+                }
+              }
+            },
+            child: const Text('Guardar'),
+          ),
+        ],
+      ),
+    );
+  }
   
   void _showLeaveTeamDialog(BuildContext context) async {
     final authProvider = Provider.of<AuthProvider>(context, listen: false);

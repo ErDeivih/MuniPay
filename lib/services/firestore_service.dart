@@ -262,6 +262,39 @@ class FirestoreService {
     }
   }
 
+  // Actualizar userName en todos los equipos del usuario
+  Future<void> updateUserNameInAllTeams({
+    required String userId,
+    required String newUserName,
+  }) async {
+    try {
+      Logger.debug('Actualizando userName en todos los equipos para userId: $userId', 'TEAM');
+      
+      // Buscar todos los teamMembers del usuario
+      final teamMembersQuery = await _firestore
+          .collection('teamMembers')
+          .where('userId', isEqualTo: userId)
+          .get();
+
+      if (teamMembersQuery.docs.isEmpty) {
+        Logger.debug('No se encontraron equipos para el usuario', 'TEAM');
+        return;
+      }
+
+      // Actualizar userName en batch
+      final batch = _firestore.batch();
+      for (var doc in teamMembersQuery.docs) {
+        batch.update(doc.reference, {'userName': newUserName});
+      }
+      await batch.commit();
+
+      Logger.team('✅ userName actualizado en ${teamMembersQuery.docs.length} equipos');
+    } catch (e) {
+      Logger.error('Error actualizando userName en equipos', error: e, tag: 'TEAM');
+      rethrow;
+    }
+  }
+
   // ==================== SANCTIONS ====================
 
   // Crear sanción

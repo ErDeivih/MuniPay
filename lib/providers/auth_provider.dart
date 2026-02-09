@@ -79,6 +79,13 @@ class AuthProvider with ChangeNotifier {
     }
   }
 
+  // Recargar perfil del usuario actual (público para uso externo)
+  Future<void> reloadUserProfile() async {
+    if (_user != null) {
+      await _loadUserProfile(_user!.uid);
+    }
+  }
+
   Future<void> signUp({
     required String email,
     required String password,
