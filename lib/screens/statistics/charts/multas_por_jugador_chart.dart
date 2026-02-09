@@ -1,8 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:fl_chart/fl_chart.dart';
-import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:provider/provider.dart';
 import '../../../providers/team_provider.dart';
+import '../../../services/stats_aggregation_service.dart';
+import '../../../models/team_stats.dart';
 
 class MultasPorJugadorChart extends StatefulWidget {
   const MultasPorJugadorChart({Key? key}) : super(key: key);
@@ -12,6 +13,7 @@ class MultasPorJugadorChart extends StatefulWidget {
 }
 
 class _MultasPorJugadorChartState extends State<MultasPorJugadorChart> {
+  final StatsAggregationService _statsService = StatsAggregationService();
   bool _isLoading = true;
   Map<String, double> _data = {};
 
@@ -28,20 +30,21 @@ class _MultasPorJugadorChartState extends State<MultasPorJugadorChart> {
 
       if (teamId == null) return;
 
-      final snapshot = await FirebaseFirestore.instance
-          .collection('fines')
-          .where('teamId', isEqualTo: teamId)
-          .get();
+      // ✅ OPTIMIZACIÓN: Leer 1 doc (teamStats) en lugar de 500+ (todas las multas)
+      final stats = await _statsService.getTeamStats(teamId);
 
-      Map<String, double> tempData = {};
-
-      for (var doc in snapshot.docs) {
-        final data = doc.data();
-        final jugadorName = data['jugadorName'] as String? ?? 'Sin nombre';
-        final monto = (data['monto'] as num?)?.toDouble() ?? 0.0;
-
-        tempData[jugadorName] = (tempData[jugadorName] ?? 0) + monto;
+      if (stats == null) {
+        setState(() {
+          _isLoading = false;
+        });
+        return;
       }
+
+      // Convertir PlayerStats a Map<String, double>
+      Map<String, double> tempData = {};
+      stats.playerStats.forEach((playerId, playerStat) {
+        tempData[playerStat.playerName] = playerStat.finesAmount;
+      });
 
       setState(() {
         _data = tempData;

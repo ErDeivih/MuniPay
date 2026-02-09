@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:fl_chart/fl_chart.dart';
-import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:provider/provider.dart';
 import '../../../providers/team_provider.dart';
+import '../../../services/stats_aggregation_service.dart';
 
 class DistribucionSancionesChart extends StatefulWidget {
   const DistribucionSancionesChart({Key? key}) : super(key: key);
@@ -12,6 +12,7 @@ class DistribucionSancionesChart extends StatefulWidget {
 }
 
 class _DistribucionSancionesChartState extends State<DistribucionSancionesChart> {
+  final StatsAggregationService _statsService = StatsAggregationService();
   bool _isLoading = true;
   Map<String, int> _data = {};
   int _touchedIndex = -1;
@@ -42,19 +43,21 @@ class _DistribucionSancionesChartState extends State<DistribucionSancionesChart>
 
       if (teamId == null) return;
 
-      final snapshot = await FirebaseFirestore.instance
-          .collection('fines')
-          .where('teamId', isEqualTo: teamId)
-          .get();
+      // ✅ OPTIMIZACIÓN: Leer 1 doc (teamStats) en lugar de 500+ (todas las multas)
+      final stats = await _statsService.getTeamStats(teamId);
 
-      Map<String, int> tempData = {};
-
-      for (var doc in snapshot.docs) {
-        final data = doc.data();
-        final sancionName = data['sancionName'] as String? ?? 'Sin especificar';
-
-        tempData[sancionName] = (tempData[sancionName] ?? 0) + 1;
+      if (stats == null) {
+        setState(() {
+          _isLoading = false;
+        });
+        return;
       }
+
+      // Construir datos a partir de SanctionStats
+      Map<String, int> tempData = {};
+      stats.sanctionStats.forEach((sancionId, sancionStat) {
+        tempData[sancionStat.sanctionName] = sancionStat.count;
+      });
 
       setState(() {
         _data = tempData;

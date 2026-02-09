@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:fl_chart/fl_chart.dart';
-import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:provider/provider.dart';
 import 'package:intl/intl.dart';
 import '../../../providers/team_provider.dart';
+import '../../../services/stats_aggregation_service.dart';
 
 class EvolucionMultasChart extends StatefulWidget {
   const EvolucionMultasChart({Key? key}) : super(key: key);
@@ -13,6 +13,7 @@ class EvolucionMultasChart extends StatefulWidget {
 }
 
 class _EvolucionMultasChartState extends State<EvolucionMultasChart> {
+  final StatsAggregationService _statsService = StatsAggregationService();
   bool _isLoading = true;
   List<MapEntry<DateTime, double>> _data = [];
 
@@ -29,34 +30,26 @@ class _EvolucionMultasChartState extends State<EvolucionMultasChart> {
 
       if (teamId == null) return;
 
-      final snapshot = await FirebaseFirestore.instance
-          .collection('fines')
-          .where('teamId', isEqualTo: teamId)
-          .get();
+      // ✅ OPTIMIZACIÓN: Leer 1 doc (teamStats) en lugar de 500+ (todas las multas)
+      final stats = await _statsService.getTeamStats(teamId);
 
-      Map<String, double> tempData = {};
-
-      for (var doc in snapshot.docs) {
-        final data = doc.data();
-        final createdAt = (data['createdAt'] as Timestamp?)?.toDate();
-        final monto = (data['monto'] as num?)?.toDouble() ?? 0.0;
-
-        if (createdAt != null) {
-          final monthKey = DateFormat('yyyy-MM').format(createdAt);
-          tempData[monthKey] = (tempData[monthKey] ?? 0) + monto;
-        }
+      if (stats == null) {
+        setState(() {
+          _isLoading = false;
+        });
+        return;
       }
 
-      // Convertir a lista ordenada por fecha
+      // Construir datos a partir de MonthlyStats
       List<MapEntry<DateTime, double>> sortedData = [];
-      for (var entry in tempData.entries) {
+      stats.monthlyStats.forEach((monthKey, monthlyStat) {
         try {
-          final date = DateTime.parse('${entry.key}-01');
-          sortedData.add(MapEntry(date, entry.value));
+          final date = DateTime.parse('$monthKey-01');
+          sortedData.add(MapEntry(date, monthlyStat.finesAmount));
         } catch (e) {
-          print('Error parsing date: ${entry.key}');
+          print('Error parsing date: $monthKey');
         }
-      }
+      });
       sortedData.sort((a, b) => a.key.compareTo(b.key));
 
       setState(() {

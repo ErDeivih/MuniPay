@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:fl_chart/fl_chart.dart';
-import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:provider/provider.dart';
 import '../../../providers/team_provider.dart';
+import '../../../services/stats_aggregation_service.dart';
 
 class BalanceGeneralChart extends StatefulWidget {
   const BalanceGeneralChart({Key? key}) : super(key: key);
@@ -12,6 +12,7 @@ class BalanceGeneralChart extends StatefulWidget {
 }
 
 class _BalanceGeneralChartState extends State<BalanceGeneralChart> {
+  final StatsAggregationService _statsService = StatsAggregationService();
   bool _isLoading = true;
   double _totalMultas = 0;
   double _totalPagado = 0;
@@ -32,51 +33,22 @@ class _BalanceGeneralChartState extends State<BalanceGeneralChart> {
 
       if (teamId == null) return;
 
-      // Cargar multas
-      final finesSnapshot = await FirebaseFirestore.instance
-          .collection('fines')
-          .where('teamId', isEqualTo: teamId)
-          .get();
+      // ✅ OPTIMIZACIÓN: Leer 1 doc (teamStats) en lugar de 900+ (fines + payments + expenses)
+      final stats = await _statsService.getTeamStats(teamId);
 
-      double totalMultas = 0;
-      for (var doc in finesSnapshot.docs) {
-        final data = doc.data();
-        final monto = (data['monto'] as num?)?.toDouble() ?? 0.0;
-        totalMultas += monto;
-      }
-
-      // Cargar pagos
-      final paymentsSnapshot = await FirebaseFirestore.instance
-          .collection('payments')
-          .where('teamId', isEqualTo: teamId)
-          .get();
-
-      double totalPagado = 0;
-      for (var doc in paymentsSnapshot.docs) {
-        final data = doc.data();
-        final monto = (data['montoPagado'] as num?)?.toDouble() ?? 0.0;
-        totalPagado += monto;
-      }
-
-      // Cargar gastos
-      final expensesSnapshot = await FirebaseFirestore.instance
-          .collection('expenses')
-          .where('teamId', isEqualTo: teamId)
-          .get();
-
-      double totalGastos = 0;
-      for (var doc in expensesSnapshot.docs) {
-        final data = doc.data();
-        final monto = (data['monto'] as num?)?.toDouble() ?? 0.0;
-        totalGastos += monto;
+      if (stats == null) {
+        setState(() {
+          _isLoading = false;
+        });
+        return;
       }
 
       setState(() {
-        _totalMultas = totalMultas;
-        _totalPagado = totalPagado;
-        _totalGastos = totalGastos;
-        _pendiente = totalMultas - totalPagado;
-        _saldo = totalPagado - totalGastos;
+        _totalMultas = stats.totalFinesAmount;
+        _totalPagado = stats.totalPaymentsAmount;
+        _totalGastos = stats.totalExpensesAmount;
+        _pendiente = stats.totalFinesAmount - stats.totalPaymentsAmount;
+        _saldo = stats.totalPaymentsAmount - stats.totalExpensesAmount;
         _isLoading = false;
       });
     } catch (e) {

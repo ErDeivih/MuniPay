@@ -4,10 +4,12 @@ import 'dart:math';
 import '../models/models.dart';
 import '../utils/logger.dart';
 import 'audit_log_service.dart';
+import 'stats_aggregation_service.dart';
 
 class FirestoreService {
   final FirebaseFirestore _firestore = FirebaseFirestore.instance;
   final Random _random = Random();
+  final StatsAggregationService _statsService = StatsAggregationService();
   final AuditLogService _auditService = AuditLogService();
 
   // Getter público para acceder a Firestore desde las pantallas
@@ -1018,6 +1020,28 @@ class FirestoreService {
         );
       }
 
+      // ✅ OPTIMIZACIÓN: Actualizar stats agregados automáticamente
+      final fine = Fine(
+        id: ref.id,
+        teamId: teamId,
+        jugadorId: jugadorId,
+        tempPlayerId: tempPlayerId,
+        sancionId: sancionId,
+        monto: monto,
+        montoPagado: 0,
+        montoPendiente: monto,
+        estado: 'pendiente',
+        notas: notas,
+        createdAt: DateTime.now(),
+        creadoPor: creadoPor,
+        jugadorName: jugadorName,
+        sancionName: sancionName,
+        cantidadMultiplicador: cantidadMultiplicador,
+        detalleCalculo: detalleCalculo,
+      );
+      await _statsService.updateStatsOnFineCreated(fine);
+      Logger.firebase('Stats actualizados después de crear multa', 'STATS');
+
       return ref.id;
     } catch (e) {
       rethrow;
@@ -1252,6 +1276,20 @@ class FirestoreService {
           ),
         );
       }
+
+      // ✅ OPTIMIZACIÓN: Actualizar stats agregados automáticamente
+      final payment = Payment(
+        id: paymentRef.id,
+        fineId: fineId,
+        teamId: teamId,
+        jugadorId: jugadorId,
+        montoPagado: montoPagado,
+        fechaPago: DateTime.now(),
+        registradoPor: registradoPor,
+        jugadorName: jugadorName,
+      );
+      await _statsService.updateStatsOnPaymentCreated(payment, teamId, jugadorId, jugadorName);
+      Logger.firebase('Stats actualizados después de registrar pago', 'STATS');
     } catch (e) {
       rethrow;
     }

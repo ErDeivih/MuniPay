@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:fl_chart/fl_chart.dart';
-import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:provider/provider.dart';
 import '../../../providers/team_provider.dart';
+import '../../../services/stats_aggregation_service.dart';
 
 class PagadoVsPendienteChart extends StatefulWidget {
   const PagadoVsPendienteChart({Key? key}) : super(key: key);
@@ -12,6 +12,7 @@ class PagadoVsPendienteChart extends StatefulWidget {
 }
 
 class _PagadoVsPendienteChartState extends State<PagadoVsPendienteChart> {
+  final StatsAggregationService _statsService = StatsAggregationService();
   bool _isLoading = true;
   Map<String, Map<String, double>> _data = {};
 
@@ -28,52 +29,27 @@ class _PagadoVsPendienteChartState extends State<PagadoVsPendienteChart> {
 
       if (teamId == null) return;
 
-      // Cargar multas
-      final finesSnapshot = await FirebaseFirestore.instance
-          .collection('fines')
-          .where('teamId', isEqualTo: teamId)
-          .get();
+      // ✅ OPTIMIZACIÓN: Leer 1 doc (teamStats) en lugar de 800+ (fines + payments)
+      final stats = await _statsService.getTeamStats(teamId);
 
-      Map<String, double> multasPorJugador = {};
-
-      for (var doc in finesSnapshot.docs) {
-        final data = doc.data();
-        final jugadorName = data['jugadorName'] as String? ?? 'Sin nombre';
-        final monto = (data['monto'] as num?)?.toDouble() ?? 0.0;
-
-        multasPorJugador[jugadorName] = (multasPorJugador[jugadorName] ?? 0) + monto;
+      if (stats == null) {
+        setState(() {
+          _isLoading = false;
+        });
+        return;
       }
 
-      // Cargar pagos
-      final paymentsSnapshot = await FirebaseFirestore.instance
-          .collection('payments')
-          .where('teamId', isEqualTo: teamId)
-          .get();
-
-      Map<String, double> pagadoPorJugador = {};
-
-      for (var doc in paymentsSnapshot.docs) {
-        final data = doc.data();
-        final jugadorName = data['jugadorName'] as String? ?? 'Sin nombre';
-        final monto = (data['montoPagado'] as num?)?.toDouble() ?? 0.0;
-
-        pagadoPorJugador[jugadorName] = (pagadoPorJugador[jugadorName] ?? 0) + monto;
-      }
-
-      // Combinar datos
+      // Construir datos a partir de PlayerStats
       Map<String, Map<String, double>> tempData = {};
-      final jugadores = {...multasPorJugador.keys, ...pagadoPorJugador.keys};
 
-      for (var jugador in jugadores) {
-        final multas = multasPorJugador[jugador] ?? 0;
-        final pagado = pagadoPorJugador[jugador] ?? 0;
-        final pendiente = multas - pagado;
-
-        tempData[jugador] = {
-          'pagado': pagado,
-          'pendiente': pendiente > 0 ? pendiente : 0,
+      stats.playerStats.forEach((playerId, playerStat) {
+        tempData[playerStat.playerName] = {
+          'pagado': playerStat.paymentsAmount,
+          'pendiente': (playerStat.finesAmount - playerStat.paymentsAmount) > 0 
+            ? playerStat.finesAmount - playerStat.paymentsAmount 
+            : 0,
         };
-      }
+      });
 
       setState(() {
         _data = tempData;
