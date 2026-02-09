@@ -70,7 +70,7 @@ class SanctionCatalogScreen extends StatelessWidget {
                           Text(
                             sanction.tieneMultiplicador
                                 ? sanction.formatoCompleto
-                                : '€${sanction.monto.toStringAsFixed(2)}',
+                                : 'ï¿½${sanction.monto.toStringAsFixed(2)}',
                             style: Theme.of(context).textTheme.titleLarge?.copyWith(
                                   color: Theme.of(context).primaryColor,
                                   fontWeight: FontWeight.bold,
@@ -143,7 +143,7 @@ class SanctionCatalogScreen extends StatelessWidget {
                   CustomTextField(
                     label: tieneMultiplicador ? 'Monto Base' : 'Monto',
                     controller: montoController,
-                    keyboardType: TextInputType.number,
+                    keyboardType: const TextInputType.numberWithOptions(decimal: true),
                     validator: (value) {
                       if (value == null || value.isEmpty) return 'Requerido';
                       if (double.tryParse(value) == null) return 'NÃºmero invÃ¡lido';
@@ -193,7 +193,7 @@ class SanctionCatalogScreen extends StatelessWidget {
                           CustomTextField(
                             label: 'Costo por unidad (ej: 0.10)',
                             controller: valorMultController,
-                            keyboardType: TextInputType.number,
+                            keyboardType: const TextInputType.numberWithOptions(decimal: true),
                             validator: (value) {
                               if (tieneMultiplicador) {
                                 if (value == null || value.isEmpty) return 'Requerido';
@@ -205,7 +205,7 @@ class SanctionCatalogScreen extends StatelessWidget {
                           const SizedBox(height: 8),
                           if (montoController.text.isNotEmpty && valorMultController.text.isNotEmpty)
                             Text(
-                              'Ejemplo: €${montoController.text} + 10 ${unidadController.text} Ã— €${valorMultController.text} = €${(double.tryParse(montoController.text) ?? 0) + (10 * (double.tryParse(valorMultController.text) ?? 0))}',
+                              'Ejemplo: ï¿½${montoController.text} + 10 ${unidadController.text} Ã— ï¿½${valorMultController.text} = ï¿½${(double.tryParse(montoController.text) ?? 0) + (10 * (double.tryParse(valorMultController.text) ?? 0))}',
                               style: TextStyle(
                                 fontSize: 11,
                                 color: Colors.grey[600],
@@ -300,7 +300,7 @@ class SanctionCatalogScreen extends StatelessWidget {
                   CustomTextField(
                     label: 'Monto',
                     controller: montoController,
-                    keyboardType: TextInputType.number,
+                    keyboardType: const TextInputType.numberWithOptions(decimal: true),
                     validator: (value) {
                       if (value == null || value.isEmpty) return 'Requerido';
                       if (double.tryParse(value) == null) return 'NÃºmero invÃ¡lido';

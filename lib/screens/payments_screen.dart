@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+ï»¿import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:intl/intl.dart';
 import '../providers/team_provider.dart';
@@ -149,7 +149,7 @@ class _PaymentsScreenState extends State<PaymentsScreen> {
                             style: Theme.of(context).textTheme.bodySmall,
                           ),
                           Text(
-                            '€${totalPagado.toStringAsFixed(2)}',
+                            'ï¿½${totalPagado.toStringAsFixed(2)}',
                             style: Theme.of(context).textTheme.headlineMedium?.copyWith(
                               fontWeight: FontWeight.bold,
                               color: Colors.green,
@@ -216,7 +216,7 @@ class _PaymentsScreenState extends State<PaymentsScreen> {
                                   ),
                                   const SizedBox(width: 8),
                                   Text(
-                                    '€${payment.montoPagado.toStringAsFixed(2)}',
+                                    'ï¿½${payment.montoPagado.toStringAsFixed(2)}',
                                     style: Theme.of(context).textTheme.titleLarge?.copyWith(
                                           fontWeight: FontWeight.bold,
                                           color: Colors.green,
@@ -349,7 +349,7 @@ class _PaymentsScreenState extends State<PaymentsScreen> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text('Jugador: ${payment.jugadorName}'),
-                  Text('Monto: €${payment.montoPagado.toStringAsFixed(2)}'),
+                  Text('Monto: ï¿½${payment.montoPagado.toStringAsFixed(2)}'),
                   Text('Fecha: ${DateFormat('dd/MM/yyyy HH:mm').format(payment.fechaPago)}'),
                 ],
               ),
@@ -601,7 +601,7 @@ class _RegisterPaymentScreenState extends State<RegisterPaymentScreen> {
                     return DropdownMenuItem(
                       value: fine.id,
                       child: Text(
-                        '${fine.sancionName.isEmpty ? "Multa manual" : fine.sancionName} - Pendiente: €${fine.montoPendiente.toStringAsFixed(2)}',
+                        '${fine.sancionName.isEmpty ? "Multa manual" : fine.sancionName} - Pendiente: ï¿½${fine.montoPendiente.toStringAsFixed(2)}',
                       ),
                     );
                   }).toList(),
@@ -633,7 +633,7 @@ class _RegisterPaymentScreenState extends State<RegisterPaymentScreen> {
               CustomTextField(
                 label: 'Monto a Pagar',
                 controller: _montoController,
-                keyboardType: TextInputType.number,
+                keyboardType: const TextInputType.numberWithOptions(decimal: true),
                 validator: (value) {
                   if (value == null || value.isEmpty) {
                     return 'Ingresa un monto';
