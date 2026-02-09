@@ -172,18 +172,19 @@ class _TeamSelectionScreenState extends State<TeamSelectionScreen> {
     try {
       Logger.debug('✓ Usuario ID: ${authProvider.user?.uid}', 'TEAM');
       
-      // Establecer equipo y cargar rol SIN notificar (evita reconstrucción)
+      // Establecer equipo SIN notificar (evita reconstrucción prematura)
       teamProvider.setCurrentTeam(team, notify: false);
       
       if (!mounted) return;
       
-      await teamProvider.loadUserRole(authProvider.user!.uid, notify: false);
+      // Cargar rol CON notificación para asegurar que se actualiza
+      await teamProvider.loadUserRole(authProvider.user!.uid, notify: true);
       
       if (!mounted) return;
 
       Logger.team('✅ Equipo configurado, navegando...');
 
-      // Navegar - el notifyListeners() se hace en HomeScreen.initState
+      // Navegar
       if (mounted) {
         Navigator.pushReplacement(
           context,

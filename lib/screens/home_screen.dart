@@ -36,9 +36,17 @@ class _HomeScreenState extends State<HomeScreen> {
   void initState() {
     super.initState();
     // Notificar cambios y iniciar listener DESPUÉS de navegar
-    WidgetsBinding.instance.addPostFrameCallback((_) {
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
       final teamProvider = Provider.of<TeamProvider>(context, listen: false);
-      teamProvider.notifyListeners(); // Ahora sí notificar los cambios
+      final authProvider = Provider.of<AuthProvider>(context, listen: false);
+      
+      // Recargar el rol del usuario para asegurar que está actualizado
+      // (soluciona el problema de "olvidar" que eres admin al reabrir la app)
+      if (teamProvider.currentTeam != null && authProvider.user != null) {
+        await teamProvider.loadUserRole(authProvider.user!.uid, notify: true);
+        Logger.debug('Rol recargado en HomeScreen: ${teamProvider.isAdmin ? "Admin" : "Jugador"}', 'HOME');
+      }
+      
       teamProvider.listenToTeamMembers();
     });
   }

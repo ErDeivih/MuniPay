@@ -364,68 +364,72 @@ class FirestoreService {
 
       Logger.debug('Encontrados ${paymentsSnapshot.docs.length} pagos del usuario', 'TEAM');
 
-      // 3. Si tiene multas o pagos, crear jugador temporal y transferirlos
-      if (finesSnapshot.docs.isNotEmpty || paymentsSnapshot.docs.isNotEmpty) {
-        // Separar nombre y apellido
-        final nameParts = userName.split(' ');
-        final firstName = nameParts.isNotEmpty ? nameParts[0] : userName;
-        final lastName = nameParts.length > 1 ? nameParts.sublist(1).join(' ') : '';
+      // 3. Crear jugador temporal SIEMPRE (tenga o no multas/pagos)
+      // Separar nombre y apellido
+      final nameParts = userName.split(' ');
+      final firstName = nameParts.isNotEmpty ? nameParts[0] : userName;
+      final lastName = nameParts.length > 1 ? nameParts.sublist(1).join(' ') : '';
 
-        // Crear jugador temporal con el nombre del usuario
-        final tempPlayerRef = await _firestore.collection('tempPlayers').add({
-          'teamId': teamId,
-          'nombre': firstName,
-          'apellido': lastName,
-          'createdAt': FieldValue.serverTimestamp(),
-          'createdBy': userId,
-        });
+      // Crear jugador temporal con el nombre del usuario
+      final tempPlayerRef = await _firestore.collection('tempPlayers').add({
+        'teamId': teamId,
+        'nombre': firstName,
+        'apellido': lastName,
+        'createdAt': FieldValue.serverTimestamp(),
+        'createdBy': userId,
+      });
 
-        Logger.debug('Jugador temporal creado: ${tempPlayerRef.id}', 'TEAM');
-        
-        // Transferir todas las multas al jugador temporal
-        if (finesSnapshot.docs.isNotEmpty) {
-          Logger.debug('Transfiriendo ${finesSnapshot.docs.length} multas', 'TEAM');
-          final finesBatch = _firestore.batch();
-          for (var doc in finesSnapshot.docs) {
-            final fineData = doc.data() as Map<String, dynamic>;
-            final currentName = fineData['jugadorName'] ?? '';
-            
-            Logger.debug('Multa ${doc.id}: $currentName → $userName', 'TEAM');
-            
-            finesBatch.update(doc.reference, {
-              'tempPlayerId': tempPlayerRef.id,
-              'jugadorName': userName,
-              'jugadorId': FieldValue.delete(),
-            });
-          }
-          await finesBatch.commit();
-          Logger.team('✅ ${finesSnapshot.docs.length} multas transferidas');
+      Logger.debug('Jugador temporal creado: ${tempPlayerRef.id}', 'TEAM');
+      
+      // 4. Transferir todas las multas al jugador temporal (si existen)
+      if (finesSnapshot.docs.isNotEmpty) {
+        Logger.debug('Transfiriendo ${finesSnapshot.docs.length} multas', 'TEAM');
+        final finesBatch = _firestore.batch();
+        for (var doc in finesSnapshot.docs) {
+          final fineData = doc.data() as Map<String, dynamic>;
+          final currentName = fineData['jugadorName'] ?? '';
+          
+          Logger.debug('Multa ${doc.id}: $currentName → $userName', 'TEAM');
+          
+          finesBatch.update(doc.reference, {
+            'tempPlayerId': tempPlayerRef.id,
+            'jugadorName': userName,
+            'jugadorId': FieldValue.delete(),
+          });
         }
-
-        // Transferir todos los pagos al jugador temporal
-        if (paymentsSnapshot.docs.isNotEmpty) {
-          Logger.debug('Transfiriendo ${paymentsSnapshot.docs.length} pagos', 'TEAM');
-          final paymentsBatch = _firestore.batch();
-          for (var doc in paymentsSnapshot.docs) {
-            final paymentData = doc.data() as Map<String, dynamic>;
-            final currentName = paymentData['jugadorName'] ?? '';
-            
-            Logger.debug('Pago ${doc.id}: $currentName → $userName', 'TEAM');
-            
-            paymentsBatch.update(doc.reference, {
-              'tempPlayerId': tempPlayerRef.id,
-              'jugadorName': userName,
-              'jugadorId': FieldValue.delete(),
-            });
-          }
-          await paymentsBatch.commit();
-          Logger.team('✅ ${paymentsSnapshot.docs.length} pagos transferidos');
-        }
-
-        Logger.team('✅ Total: ${finesSnapshot.docs.length} multas + ${paymentsSnapshot.docs.length} pagos transferidos');
+        await finesBatch.commit();
+        Logger.team('✅ ${finesSnapshot.docs.length} multas transferidas');
+      } else {
+        Logger.team('Jugador sin multas');
       }
 
-      // 4. Verificar si quedan otros miembros y si es admin
+      // 5. Transferir todos los pagos al jugador temporal (si existen)
+      if (paymentsSnapshot.docs.isNotEmpty) {
+        Logger.debug('Transfiriendo ${paymentsSnapshot.docs.length} pagos', 'TEAM');
+        final paymentsBatch = _firestore.batch();
+        for (var doc in paymentsSnapshot.docs) {
+          final paymentData = doc.data() as Map<String, dynamic>;
+          final currentName = paymentData['jugadorName'] ?? '';
+          
+          Logger.debug('Pago ${doc.id}: $currentName → $userName', 'TEAM');
+          
+          paymentsBatch.update(doc.reference, {
+            'tempPlayerId': tempPlayerRef.id,
+            'jugadorName': userName,
+            'jugadorId': FieldValue.delete(),
+          });
+        }
+        await paymentsBatch.commit();
+        Logger.team('✅ ${paymentsSnapshot.docs.length} pagos transferidos');
+      } else {
+        Logger.team('Jugador sin pagos');
+      }
+
+      if (finesSnapshot.docs.isEmpty && paymentsSnapshot.docs.isEmpty) {
+        Logger.team('Jugador temporal creado para historial (sin multas ni pagos)');
+      }
+
+      // 6. Verificar si quedan otros miembros y si es admin
       final remainingMembers = await _firestore
           .collection('teamMembers')
           .where('teamId', isEqualTo: teamId)
@@ -443,7 +447,7 @@ class FirestoreService {
 
       Logger.debug('Miembros restantes: ${remainingMembers.docs.length}, último: $isLastMember, admin: $isAdmin', 'TEAM');
 
-      // 4. Si es admin, verificar si quedan otros admins
+      // 7. Si es admin, verificar si quedan otros admins
       if (isAdmin) {
         final remainingAdmins = remainingMembers.docs
             .where((doc) => doc.id != '${teamId}_$userId' && doc.data()['rol'] == 'admin')
@@ -462,14 +466,14 @@ class FirestoreService {
         }
       }
 
-      // 5. Si es el último miembro (admin o no), eliminar el equipo
+      // 8. Si es el último miembro (admin o no), eliminar el equipo
       if (isLastMember) {
         Logger.team('Último miembro abandona - eliminando equipo completo');
         await _deleteTeamCompletely(teamId);
         Logger.team('Equipo eliminado completamente');
       }
 
-      // 6. Eliminar al usuario del equipo (solo si no se eliminó todo el equipo)
+      // 9. Eliminar al usuario del equipo (solo si no se eliminó todo el equipo)
       if (!isLastMember) {
         await _firestore.collection('teamMembers').doc('${teamId}_$userId').delete();
         Logger.team('Usuario eliminado de teamMembers');
@@ -501,23 +505,25 @@ class FirestoreService {
 
       Logger.debug('Encontradas ${finesSnapshot.docs.length} multas del jugador', 'TEAM');
 
-      // 2. Si tiene multas, crear jugador temporal y transferir las multas
+      // 2. Crear jugador temporal SIEMPRE (tenga o no multas/pagos)
+      // Separar nombre y apellido
+      final nameParts = userName.split(' ');
+      final firstName = nameParts.isNotEmpty ? nameParts[0] : userName;
+      final lastName = nameParts.length > 1 ? nameParts.sublist(1).join(' ') : '';
+
+      // Crear jugador temporal con el nombre del usuario
+      final tempPlayerRef = await _firestore.collection('tempPlayers').add({
+        'teamId': teamId,
+        'nombre': firstName,
+        'apellido': lastName,
+        'createdAt': FieldValue.serverTimestamp(),
+        'createdBy': 'admin_kick',
+      });
+
+      Logger.debug('Jugador temporal creado: ${tempPlayerRef.id}', 'TEAM');
+
+      // 3. Si tiene multas, transferirlas al jugador temporal
       if (finesSnapshot.docs.isNotEmpty) {
-        // Separar nombre y apellido
-        final nameParts = userName.split(' ');
-        final firstName = nameParts.isNotEmpty ? nameParts[0] : userName;
-        final lastName = nameParts.length > 1 ? nameParts.sublist(1).join(' ') : '';
-
-        // Crear jugador temporal con el nombre del usuario
-        final tempPlayerRef = await _firestore.collection('tempPlayers').add({
-          'teamId': teamId,
-          'nombre': firstName,
-          'apellido': lastName,
-          'createdAt': FieldValue.serverTimestamp(),
-          'createdBy': 'admin_kick',
-        });
-
-        Logger.debug('Jugador temporal creado: ${tempPlayerRef.id}', 'TEAM');
         Logger.debug('Transfiriendo ${finesSnapshot.docs.length} multas', 'TEAM');
 
         // Transferir todas las multas al jugador temporal
@@ -532,9 +538,11 @@ class FirestoreService {
         await batch.commit();
 
         Logger.team('${finesSnapshot.docs.length} multas transferidas exitosamente');
+      } else {
+        Logger.team('Jugador sin multas - jugador temporal creado para historial');
       }
 
-      // 3. Eliminar al usuario del equipo
+      // 4. Eliminar al usuario del equipo
       await _firestore.collection('teamMembers').doc('${teamId}_$userId').delete();
 
       Logger.team('Jugador expulsado del equipo exitosamente');

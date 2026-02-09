@@ -238,7 +238,7 @@ class _RegisteredMembersTab extends StatelessWidget {
             ),
             const SizedBox(height: 16),
             const Text(
-              'Si el jugador tiene multas pendientes:',
+              'Al expulsar al jugador:',
               style: TextStyle(fontSize: 12, color: Colors.grey),
             ),
             const SizedBox(height: 4),
@@ -247,7 +247,7 @@ class _RegisteredMembersTab extends StatelessWidget {
               style: TextStyle(fontSize: 12),
             ),
             const Text(
-              '• Las multas se transferirán al jugador temporal',
+              '• Si tiene multas o pagos, se transferirán al temporal',
               style: TextStyle(fontSize: 12),
             ),
             const Text(
