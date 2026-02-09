@@ -804,11 +804,14 @@ class SettingsScreen extends StatelessWidget {
   }
 
   void _linkEmailPassword(BuildContext dialogContext, AuthProvider authProvider) async {
-    final emailController = TextEditingController();
     final passwordController = TextEditingController();
+    final confirmPasswordController = TextEditingController();
     final formKey = GlobalKey<FormState>();
+    
+    // Obtener email actual del usuario autenticado
+    final currentEmail = authProvider.user?.email ?? '';
 
-    final result = await showDialog<Map<String, String>>(
+    final result = await showDialog<String>(
       context: dialogContext,
       builder: (ctx) => AlertDialog(
         title: const Text('Vincular Email/Contraseña'),
@@ -816,19 +819,28 @@ class SettingsScreen extends StatelessWidget {
           key: formKey,
           child: Column(
             mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              TextFormField(
-                controller: emailController,
-                decoration: const InputDecoration(
-                  labelText: 'Email',
-                  border: OutlineInputBorder(),
+              Text(
+                'Email de la cuenta:',
+                style: TextStyle(
+                  fontSize: 12,
+                  color: Colors.grey[600],
+                  fontWeight: FontWeight.bold,
                 ),
-                keyboardType: TextInputType.emailAddress,
-                validator: (value) {
-                  if (value == null || value.isEmpty) return 'Ingresa tu email';
-                  if (!value.contains('@')) return 'Email inválido';
-                  return null;
-                },
+              ),
+              const SizedBox(height: 4),
+              Text(
+                currentEmail,
+                style: const TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+              const SizedBox(height: 16),
+              const Text(
+                'Crea una contraseña para poder iniciar sesión también con Email/Contraseña:',
+                style: TextStyle(fontSize: 13),
               ),
               const SizedBox(height: 16),
               TextFormField(
@@ -836,11 +848,26 @@ class SettingsScreen extends StatelessWidget {
                 decoration: const InputDecoration(
                   labelText: 'Contraseña',
                   border: OutlineInputBorder(),
+                  helperText: 'Mínimo 6 caracteres',
                 ),
                 obscureText: true,
                 validator: (value) {
                   if (value == null || value.isEmpty) return 'Ingresa una contraseña';
                   if (value.length < 6) return 'Mínimo 6 caracteres';
+                  return null;
+                },
+              ),
+              const SizedBox(height: 16),
+              TextFormField(
+                controller: confirmPasswordController,
+                decoration: const InputDecoration(
+                  labelText: 'Confirmar contraseña',
+                  border: OutlineInputBorder(),
+                ),
+                obscureText: true,
+                validator: (value) {
+                  if (value == null || value.isEmpty) return 'Confirma tu contraseña';
+                  if (value != passwordController.text) return 'Las contraseñas no coinciden';
                   return null;
                 },
               ),
@@ -855,10 +882,7 @@ class SettingsScreen extends StatelessWidget {
           ElevatedButton(
             onPressed: () {
               if (formKey.currentState!.validate()) {
-                Navigator.pop(ctx, {
-                  'email': emailController.text.trim(),
-                  'password': passwordController.text,
-                });
+                Navigator.pop(ctx, passwordController.text);
               }
             },
             child: const Text('Vincular'),
@@ -869,7 +893,7 @@ class SettingsScreen extends StatelessWidget {
 
     if (result != null && dialogContext.mounted) {
       try {
-        await authProvider.linkEmailPassword(result['email']!, result['password']!);
+        await authProvider.linkEmailPassword(currentEmail, result);
         
         if (dialogContext.mounted) {
           ScaffoldMessenger.of(dialogContext).showSnackBar(
