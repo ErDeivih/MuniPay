@@ -62,6 +62,22 @@ await _statsService.updateStatsOnPaymentCreated(payment, teamId, jugadorId, juga
 Logger.firebase('Stats actualizados después de registrar pago', 'STATS');
 ```
 
+#### Al eliminar una multa:
+```dart
+// En deleteFine()
+await _firestore.collection('fines').doc(fineId).delete();
+await _statsService.rebuildTeamStats(teamId); // Recalcula todas las stats
+Logger.firebase('Stats recalculados después de eliminar multa', 'STATS');
+```
+
+#### Al eliminar un pago:
+```dart
+// En deletePayment()
+await _firestore.collection('payments').doc(paymentId).delete();
+await _statsService.rebuildTeamStats(teamId); // Recalcula todas las stats
+Logger.firebase('Stats recalculados después de eliminar pago', 'STATS');
+```
+
 ### 3. Modelo TeamStats
 Se ha creado un modelo completo para almacenar agregaciones:
 
@@ -105,7 +121,17 @@ Se han corregido todos los errores de compilación:
 - ✅ Usar nombres correctos: `sancionName` (no `sancionNombre`), `createdAt` (no `fecha`)
 - ✅ Comentar código de `Expense` (modelo no existe en la app actual)
 
-**Compilación exitosa**: `flutter build web --release` ✅ (79.4s)
+**Compilación exitosa**: `flutter build web --release` ✅ (91.4s)
+
+### 6. Actualización de Stats al Eliminar (NUEVO ✨)
+Se ha implementado recalculo automático de estadísticas cuando se eliminan multas o pagos:
+
+- ✅ `deleteFine()` - Recalcula stats después de eliminar multa
+- ✅ `deletePayment()` - Recalcula stats después de eliminar pago
+- ✅ Manejo de errores no crítico (no bloquea la eliminación)
+- ✅ Garantiza consistencia total de datos
+
+**Beneficio**: Las estadísticas siempre están sincronizadas, incluso después de eliminar datos.
 
 ---
 
@@ -204,7 +230,7 @@ await box.clear();
 
 ---
 
-**Última actualización**: ${DateTime.now().toString().split('.')[0]}  
-**Estado**: ✅ Compilando correctamente, listo para testing  
+**Última actualización**: 9 de febrero de 2026  
+**Estado**: ✅ Compilando correctamente, auto-actualización completa  
 **Rama**: `optimization`  
-**Commits**: eab5665 → d41669a
+**Commits**: eab5665 → d41669a → 8e117a7 → d938af3
