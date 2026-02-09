@@ -224,6 +224,7 @@ class TempPlayer {
   final String teamId;
   final String nombre;
   final String apellido;
+  final String? originalUserId; // 🔑 UserID original para identificación confiable
   final DateTime createdAt;
 
   TempPlayer({
@@ -231,6 +232,7 @@ class TempPlayer {
     required this.teamId,
     required this.nombre,
     required this.apellido,
+    this.originalUserId,
     required this.createdAt,
   });
 
@@ -241,6 +243,7 @@ class TempPlayer {
       teamId: data['teamId'] ?? '',
       nombre: data['nombre'] ?? '',
       apellido: data['apellido'] ?? '',
+      originalUserId: data['originalUserId'],
       createdAt: (data['createdAt'] as Timestamp?)?.toDate() ?? DateTime.now(),
     );
   }
@@ -250,6 +253,7 @@ class TempPlayer {
       'teamId': teamId,
       'nombre': nombre,
       'apellido': apellido,
+      'originalUserId': originalUserId,
       'createdAt': Timestamp.fromDate(createdAt),
     };
   }

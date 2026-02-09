@@ -364,32 +364,48 @@ class FirestoreService {
 
       Logger.debug('Encontrados ${paymentsSnapshot.docs.length} pagos del usuario', 'TEAM');
 
-      // 3. Buscar si ya existe un jugador temporal con el mismo nombre
+      // 3. Buscar si ya existe un jugador temporal con el mismo userId original o nombre
       // Separar nombre y apellido
       final nameParts = userName.split(' ');
       final firstName = nameParts.isNotEmpty ? nameParts[0] : userName;
       final lastName = nameParts.length > 1 ? nameParts.sublist(1).join(' ') : '';
 
-      // Buscar temporal existente
-      final existingTempPlayers = await _firestore
+      // Buscar temporal existente (primero por originalUserId, luego por nombre)
+      var existingTempPlayers = await _firestore
           .collection('tempPlayers')
           .where('teamId', isEqualTo: teamId)
-          .where('nombre', isEqualTo: firstName)
-          .where('apellido', isEqualTo: lastName)
+          .where('originalUserId', isEqualTo: userId)
           .get();
+
+      // Si no se encontró por userId, buscar por nombre (compatibilidad con temporales antiguos)
+      if (existingTempPlayers.docs.isEmpty) {
+        existingTempPlayers = await _firestore
+            .collection('tempPlayers')
+            .where('teamId', isEqualTo: teamId)
+            .where('nombre', isEqualTo: firstName)
+            .where('apellido', isEqualTo: lastName)
+            .get();
+      }
 
       DocumentReference tempPlayerRef;
       
       if (existingTempPlayers.docs.isNotEmpty) {
         // Reutilizar el temporal existente
         tempPlayerRef = existingTempPlayers.docs.first.reference;
+        
+        // Actualizar originalUserId si no existe (temporales antiguos)
+        if (!existingTempPlayers.docs.first.data().containsKey('originalUserId')) {
+          await tempPlayerRef.update({'originalUserId': userId});
+        }
+        
         Logger.team('♻️ Reutilizando jugador temporal existente: ${tempPlayerRef.id}');
       } else {
-        // Crear nuevo jugador temporal
+        // Crear nuevo jugador temporal con userId original
         tempPlayerRef = await _firestore.collection('tempPlayers').add({
           'teamId': teamId,
           'nombre': firstName,
           'apellido': lastName,
+          'originalUserId': userId,  // 🔑 CLAVE: Guardar userId original
           'createdAt': FieldValue.serverTimestamp(),
           'createdBy': userId,
         });
@@ -520,32 +536,57 @@ class FirestoreService {
 
       Logger.debug('Encontradas ${finesSnapshot.docs.length} multas del jugador', 'TEAM');
 
-      // 2. Buscar si ya existe un jugador temporal con el mismo nombre
+      // 1b. Obtener todos los pagos del usuario en este equipo
+      final paymentsSnapshot = await _firestore
+          .collection('payments')
+          .where('teamId', isEqualTo: teamId)
+          .where('jugadorId', isEqualTo: userId)
+          .get();
+
+      Logger.debug('Encontrados ${paymentsSnapshot.docs.length} pagos del jugador', 'TEAM');
+
+      // 2. Buscar si ya existe un jugador temporal con el mismo nombre o userId original
       // Separar nombre y apellido
       final nameParts = userName.split(' ');
       final firstName = nameParts.isNotEmpty ? nameParts[0] : userName;
       final lastName = nameParts.length > 1 ? nameParts.sublist(1).join(' ') : '';
 
-      // Buscar temporal existente
-      final existingTempPlayers = await _firestore
+      // Buscar temporal existente (primero por originalUserId, luego por nombre)
+      var existingTempPlayers = await _firestore
           .collection('tempPlayers')
           .where('teamId', isEqualTo: teamId)
-          .where('nombre', isEqualTo: firstName)
-          .where('apellido', isEqualTo: lastName)
+          .where('originalUserId', isEqualTo: userId)
           .get();
+
+      // Si no se encontró por userId, buscar por nombre (compatibilidad con temporales antiguos)
+      if (existingTempPlayers.docs.isEmpty) {
+        existingTempPlayers = await _firestore
+            .collection('tempPlayers')
+            .where('teamId', isEqualTo: teamId)
+            .where('nombre', isEqualTo: firstName)
+            .where('apellido', isEqualTo: lastName)
+            .get();
+      }
 
       DocumentReference tempPlayerRef;
       
       if (existingTempPlayers.docs.isNotEmpty) {
         // Reutilizar el temporal existente
         tempPlayerRef = existingTempPlayers.docs.first.reference;
+        
+        // Actualizar originalUserId si no existe (temporales antiguos)
+        if (!existingTempPlayers.docs.first.data().containsKey('originalUserId')) {
+          await tempPlayerRef.update({'originalUserId': userId});
+        }
+        
         Logger.team('♻️ Reutilizando jugador temporal existente: ${tempPlayerRef.id}');
       } else {
-        // Crear nuevo jugador temporal
+        // Crear nuevo jugador temporal con userId original
         tempPlayerRef = await _firestore.collection('tempPlayers').add({
           'teamId': teamId,
           'nombre': firstName,
           'apellido': lastName,
+          'originalUserId': userId,  // 🔑 CLAVE: Guardar userId original
           'createdAt': FieldValue.serverTimestamp(),
           'createdBy': 'admin_kick',
         });
@@ -569,7 +610,30 @@ class FirestoreService {
 
         Logger.team('${finesSnapshot.docs.length} multas transferidas exitosamente');
       } else {
-        Logger.team('Jugador sin multas - jugador temporal creado para historial');
+        Logger.team('Jugador sin multas');
+      }
+
+      // 3b. Si tiene pagos, transferirlos al jugador temporal
+      if (paymentsSnapshot.docs.isNotEmpty) {
+        Logger.debug('Transfiriendo ${paymentsSnapshot.docs.length} pagos', 'TEAM');
+
+        final batch = _firestore.batch();
+        for (var doc in paymentsSnapshot.docs) {
+          batch.update(doc.reference, {
+            'tempPlayerId': tempPlayerRef.id,
+            'jugadorName': userName,
+            'jugadorId': FieldValue.delete(),
+          });
+        }
+        await batch.commit();
+
+        Logger.team('${paymentsSnapshot.docs.length} pagos transferidos exitosamente');
+      } else {
+        Logger.team('Jugador sin pagos');
+      }
+
+      if (finesSnapshot.docs.isEmpty && paymentsSnapshot.docs.isEmpty) {
+        Logger.team('Jugador temporal creado para historial (sin multas ni pagos)');
       }
 
       // 4. Eliminar al usuario del equipo
