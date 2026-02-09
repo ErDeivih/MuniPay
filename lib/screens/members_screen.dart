@@ -82,75 +82,106 @@ class _RegisteredMembersTab extends StatelessWidget {
           itemBuilder: (context, index) {
             final member = members[index];
             return CustomCard(
-              child: Row(
+              child: Column(
                 children: [
-                  UserPhotoAvatar(
-                    photoURL: member.userPhotoURL,
-                    radius: 20,
-                    defaultIcon: member.isAdmin ? Icons.admin_panel_settings : Icons.person,
-                  ),
-                  const SizedBox(width: 16),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          member.userName,
-                          style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                                fontWeight: FontWeight.bold,
-                              ),
+                  // Fila superior: Avatar, Nombre/Email y Badge de Rol
+                  Row(
+                    children: [
+                      UserPhotoAvatar(
+                        photoURL: member.userPhotoURL,
+                        radius: 20,
+                        defaultIcon: member.isAdmin ? Icons.admin_panel_settings : Icons.person,
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              member.userName,
+                              style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                                    fontWeight: FontWeight.bold,
+                                  ),
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                            const SizedBox(height: 2),
+                            Text(
+                              member.userEmail,
+                              style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                                    color: Colors.grey,
+                                  ),
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ],
                         ),
-                        const SizedBox(height: 4),
-                        Text(
-                          member.userEmail,
-                          style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                                color: Colors.grey,
+                      ),
+                      const SizedBox(width: 8),
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                        decoration: BoxDecoration(
+                          color: member.isAdmin
+                              ? Colors.blue.withValues(alpha: 0.1)
+                              : Colors.grey.withValues(alpha: 0.1),
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        child: Text(
+                          member.isAdmin ? 'ADMIN' : 'JUGADOR',
+                          style: TextStyle(
+                            fontSize: 10,
+                            fontWeight: FontWeight.bold,
+                            color: member.isAdmin ? Colors.blue : Colors.grey[700],
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  
+                  // Botones de acción (solo si es admin y no es el creador)
+                  if (teamProvider.isAdmin && member.userId != teamProvider.currentTeam?.creadoPor) ...[
+                    const SizedBox(height: 12),
+                    const Divider(height: 1),
+                    const SizedBox(height: 8),
+                    Row(
+                      children: [
+                        // Promover o degradar
+                        if (!member.isAdmin)
+                          Expanded(
+                            child: OutlinedButton.icon(
+                              onPressed: () => _promoteToAdmin(context, member),
+                              icon: const Icon(Icons.arrow_upward, size: 18),
+                              label: const Text('Promover a Admin', style: TextStyle(fontSize: 12)),
+                              style: OutlinedButton.styleFrom(
+                                foregroundColor: Colors.blue,
+                                padding: const EdgeInsets.symmetric(vertical: 8),
                               ),
+                            ),
+                          )
+                        else
+                          Expanded(
+                            child: OutlinedButton.icon(
+                              onPressed: () => _demoteToPlayer(context, member),
+                              icon: const Icon(Icons.arrow_downward, size: 18),
+                              label: const Text('Degradar a Jugador', style: TextStyle(fontSize: 12)),
+                              style: OutlinedButton.styleFrom(
+                                foregroundColor: Colors.orange,
+                                padding: const EdgeInsets.symmetric(vertical: 8),
+                              ),
+                            ),
+                          ),
+                        const SizedBox(width: 8),
+                        // Expulsar
+                        Expanded(
+                          child: OutlinedButton.icon(
+                            onPressed: () => _kickPlayer(context, member),
+                            icon: const Icon(Icons.person_remove, size: 18),
+                            label: const Text('Expulsar', style: TextStyle(fontSize: 12)),
+                            style: OutlinedButton.styleFrom(
+                              foregroundColor: Colors.red,
+                              padding: const EdgeInsets.symmetric(vertical: 8),
+                            ),
+                          ),
                         ),
                       ],
-                    ),
-                  ),
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                    decoration: BoxDecoration(
-                      color: member.isAdmin
-                          ? Colors.blue.withValues(alpha: 0.1)
-                          : Colors.grey.withValues(alpha: 0.1),
-                      borderRadius: BorderRadius.circular(16),
-                    ),
-
-                    child: Text(
-                      member.isAdmin ? 'ADMIN' : 'JUGADOR',
-                      style: TextStyle(
-                        fontSize: 11,
-                        fontWeight: FontWeight.bold,
-                        color: member.isAdmin ? Colors.blue : Colors.grey,
-                      ),
-                    ),
-                  ),
-                  if (teamProvider.isAdmin && !member.isAdmin) ...[
-                    const SizedBox(width: 8),
-                    IconButton(
-                      icon: const Icon(Icons.arrow_upward, color: Colors.blue),
-                      tooltip: 'Promover a Admin',
-                      onPressed: () => _promoteToAdmin(context, member),
-                    ),
-                  ],
-                  if (teamProvider.isAdmin && member.isAdmin && member.userId != teamProvider.currentTeam?.creadoPor) ...[
-                    const SizedBox(width: 8),
-                    IconButton(
-                      icon: const Icon(Icons.arrow_downward, color: Colors.orange),
-                      tooltip: 'Degradar a Jugador',
-                      onPressed: () => _demoteToPlayer(context, member),
-                    ),
-                  ],
-                  // Botón para expulsar jugador (solo si es admin y el miembro no es el creador del equipo)
-                  if (teamProvider.isAdmin && member.userId != teamProvider.currentTeam?.creadoPor) ...[
-                    const SizedBox(width: 8),
-                    IconButton(
-                      icon: const Icon(Icons.person_remove, color: Colors.red),
-                      tooltip: 'Expulsar del Equipo',
-                      onPressed: () => _kickPlayer(context, member),
                     ),
                   ],
                 ],
