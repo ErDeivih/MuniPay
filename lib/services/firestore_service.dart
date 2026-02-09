@@ -1099,6 +1099,16 @@ class FirestoreService {
         );
       }
 
+      // ✅ OPTIMIZACIÓN: Recalcular stats después de eliminar
+      if (fineData != null && fineData['teamId'] != null) {
+        try {
+          await _statsService.rebuildTeamStats(fineData['teamId']);
+          Logger.firebase('Stats recalculados después de eliminar multa', 'STATS');
+        } catch (e) {
+          Logger.warning('Error recalculando stats (no crítico): $e', 'STATS');
+        }
+      }
+
       Logger.debug('Multa eliminada exitosamente', 'FIRESTORE');
     } catch (e) {
       Logger.error('Error eliminando multa', error: e, tag: 'FIRESTORE');
@@ -1370,6 +1380,16 @@ class FirestoreService {
             dataBefore: {'montoPagado': montoPagado},
           ),
         );
+      }
+
+      // ✅ OPTIMIZACIÓN: Recalcular stats después de eliminar pago
+      if (teamId != null) {
+        try {
+          await _statsService.rebuildTeamStats(teamId);
+          Logger.firebase('Stats recalculados después de eliminar pago', 'STATS');
+        } catch (e) {
+          Logger.warning('Error recalculando stats (no crítico): $e', 'STATS');
+        }
       }
 
       Logger.transaction('Pago eliminado y multa revertida exitosamente');
