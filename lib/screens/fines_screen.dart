@@ -174,7 +174,7 @@ class _FinesScreenState extends State<FinesScreen> {
                                 style: Theme.of(context).textTheme.bodySmall,
                               ),
                               Text(
-                                '\$${totalMonto.toStringAsFixed(2)}',
+                                'Ä${totalMonto.toStringAsFixed(2)}',
                                 style: Theme.of(context).textTheme.titleLarge?.copyWith(
                                   fontWeight: FontWeight.bold,
                                   color: Colors.red,
@@ -189,7 +189,7 @@ class _FinesScreenState extends State<FinesScreen> {
                                 style: Theme.of(context).textTheme.bodySmall,
                               ),
                               Text(
-                                '\$${totalPagado.toStringAsFixed(2)}',
+                                'Ä${totalPagado.toStringAsFixed(2)}',
                                 style: Theme.of(context).textTheme.titleLarge?.copyWith(
                                   fontWeight: FontWeight.bold,
                                   color: Colors.green,
@@ -204,7 +204,7 @@ class _FinesScreenState extends State<FinesScreen> {
                                 style: Theme.of(context).textTheme.bodySmall,
                               ),
                               Text(
-                                '\$${(totalMonto - totalPagado).toStringAsFixed(2)}',
+                                'Ä${(totalMonto - totalPagado).toStringAsFixed(2)}',
                                 style: Theme.of(context).textTheme.titleLarge?.copyWith(
                                   fontWeight: FontWeight.bold,
                                   color: Colors.orange,
@@ -262,10 +262,10 @@ class _FinesScreenState extends State<FinesScreen> {
                                 Column(
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
-                                    Text('Monto: \$${fine.monto.toStringAsFixed(2)}'),
-                                    Text('Pagado: \$${fine.montoPagado.toStringAsFixed(2)}'),
+                                    Text('Monto: Ä${fine.monto.toStringAsFixed(2)}'),
+                                    Text('Pagado: Ä${fine.montoPagado.toStringAsFixed(2)}'),
                                     Text(
-                                      'Pendiente: \$${fine.montoPendiente.toStringAsFixed(2)}',
+                                      'Pendiente: Ä${fine.montoPendiente.toStringAsFixed(2)}',
                                       style: const TextStyle(fontWeight: FontWeight.bold),
                                     ),
                                   ],
@@ -337,11 +337,11 @@ class _FinesScreenState extends State<FinesScreen> {
                 children: [
                   Text('Jugador: ${fine.jugadorName}'),
                   Text('Sanci√≥n: ${fine.sancionName.isEmpty ? 'Multa manual' : fine.sancionName}'),
-                  Text('Monto: \$${fine.monto.toStringAsFixed(2)}'),
+                  Text('Monto: Ä${fine.monto.toStringAsFixed(2)}'),
                   if (hasPagos) ...[
                     const SizedBox(height: 4),
                     Text(
-                      'Pagado: \$${fine.montoPagado.toStringAsFixed(2)}',
+                      'Pagado: Ä${fine.montoPagado.toStringAsFixed(2)}',
                       style: const TextStyle(
                         color: Colors.orange,
                         fontWeight: FontWeight.bold,
@@ -568,11 +568,11 @@ class FineDetailScreen extends StatelessWidget {
                           'Sanci√≥n:',
                           fine.sancionName.isEmpty ? 'Multa manual' : fine.sancionName,
                         ),
-                        _InfoRow('Monto Total:', '\$${fine.monto.toStringAsFixed(2)}'),
-                        _InfoRow('Monto Pagado:', '\$${fine.montoPagado.toStringAsFixed(2)}'),
+                        _InfoRow('Monto Total:', 'Ä${fine.monto.toStringAsFixed(2)}'),
+                        _InfoRow('Monto Pagado:', 'Ä${fine.montoPagado.toStringAsFixed(2)}'),
                         _InfoRow(
                           'Monto Pendiente:',
-                          '\$${fine.montoPendiente.toStringAsFixed(2)}',
+                          'Ä${fine.montoPendiente.toStringAsFixed(2)}',
                           valueStyle: const TextStyle(
                             fontWeight: FontWeight.bold,
                             fontSize: 18,
@@ -639,7 +639,7 @@ class FineDetailScreen extends StatelessWidget {
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
                                   Text(
-                                    '\$${payment.montoPagado.toStringAsFixed(2)}',
+                                    'Ä${payment.montoPagado.toStringAsFixed(2)}',
                                     style: Theme.of(context).textTheme.titleMedium?.copyWith(
                                           fontWeight: FontWeight.bold,
                                         ),
@@ -845,7 +845,7 @@ class _NewFineScreenState extends State<NewFineScreen> {
                             return DropdownMenuItem(
                               value: sanction.id,
                               child: Text(
-                                '${sanction.nombre} (${sanction.tieneMultiplicador ? sanction.formatoCompleto : "\$${sanction.monto}"})'
+                                '${sanction.nombre} (${sanction.tieneMultiplicador ? sanction.formatoCompleto : "Ä${sanction.monto}"})'
                               ),
                             );
                           }),
@@ -931,12 +931,12 @@ class _NewFineScreenState extends State<NewFineScreen> {
                                     children: [
                                       Expanded(
                                         child: Text(
-                                          'C√°lculo: \$${_selectedSanction!.monto.toStringAsFixed(2)} + ${_cantidadMultController.text} ${_selectedSanction!.unidadMultiplicador} √ó \$${_selectedSanction!.valorMultiplicador!.toStringAsFixed(2)}',
+                                          'C√°lculo: Ä${_selectedSanction!.monto.toStringAsFixed(2)} + ${_cantidadMultController.text} ${_selectedSanction!.unidadMultiplicador} √ó Ä${_selectedSanction!.valorMultiplicador!.toStringAsFixed(2)}',
                                           style: const TextStyle(fontSize: 12),
                                         ),
                                       ),
                                       Text(
-                                        '= \$${(_selectedSanction!.monto + (double.parse(_cantidadMultController.text) * _selectedSanction!.valorMultiplicador!)).toStringAsFixed(2)}',
+                                        '= Ä${(_selectedSanction!.monto + (double.parse(_cantidadMultController.text) * _selectedSanction!.valorMultiplicador!)).toStringAsFixed(2)}',
                                         style: const TextStyle(
                                           fontWeight: FontWeight.bold,
                                           fontSize: 14,
@@ -1043,10 +1043,10 @@ class _NewFineScreenState extends State<NewFineScreen> {
           double montoMultiplicador = cantidadMult * _selectedSanction!.valorMultiplicador!;
           montoFinal = montoBase + montoMultiplicador;
           
-          detalleCalculo = 'Base: \$${montoBase.toStringAsFixed(2)} + '
+          detalleCalculo = 'Base: Ä${montoBase.toStringAsFixed(2)} + '
               '${cantidadMult.toStringAsFixed(0)} ${_selectedSanction!.unidadMultiplicador} √ó '
-              '\$${_selectedSanction!.valorMultiplicador!.toStringAsFixed(2)} = '
-              '\$${montoFinal.toStringAsFixed(2)}';
+              'Ä${_selectedSanction!.valorMultiplicador!.toStringAsFixed(2)} = '
+              'Ä${montoFinal.toStringAsFixed(2)}';
         }
       }
 

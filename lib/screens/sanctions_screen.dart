@@ -70,7 +70,7 @@ class SanctionCatalogScreen extends StatelessWidget {
                           Text(
                             sanction.tieneMultiplicador
                                 ? sanction.formatoCompleto
-                                : '\$${sanction.monto.toStringAsFixed(2)}',
+                                : '€${sanction.monto.toStringAsFixed(2)}',
                             style: Theme.of(context).textTheme.titleLarge?.copyWith(
                                   color: Theme.of(context).primaryColor,
                                   fontWeight: FontWeight.bold,
@@ -205,7 +205,7 @@ class SanctionCatalogScreen extends StatelessWidget {
                           const SizedBox(height: 8),
                           if (montoController.text.isNotEmpty && valorMultController.text.isNotEmpty)
                             Text(
-                              'Ejemplo: \$${montoController.text} + 10 ${unidadController.text} Ã— \$${valorMultController.text} = \$${(double.tryParse(montoController.text) ?? 0) + (10 * (double.tryParse(valorMultController.text) ?? 0))}',
+                              'Ejemplo: €${montoController.text} + 10 ${unidadController.text} Ã— €${valorMultController.text} = €${(double.tryParse(montoController.text) ?? 0) + (10 * (double.tryParse(valorMultController.text) ?? 0))}',
                               style: TextStyle(
                                 fontSize: 11,
                                 color: Colors.grey[600],

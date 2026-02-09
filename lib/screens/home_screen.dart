@@ -225,47 +225,55 @@ class AdminDashboard extends StatelessWidget {
                   ),
                   const SizedBox(height: 16),
                   
-                  // Los 4 campos en una sola fila
-                  Row(
+                  // 2x2 estructura compacta
+                  Column(
                     children: [
-                      Expanded(
-                        child: _StatCard(
-                          title: 'Recaudado',
-                          value: '\$${totalRecaudado.toStringAsFixed(2)}',
-                          icon: Icons.monetization_on,
-                          color: Colors.green,
-                          isSecondary: true,
-                        ),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: _StatCard(
+                              title: 'Recaudado',
+                              value: '€${totalRecaudado.toStringAsFixed(2)}',
+                              icon: Icons.monetization_on,
+                              color: Colors.green,
+                              isSecondary: true,
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: _StatCard(
+                              title: 'Deuda',
+                              value: '€${totalPendienteEquipo.toStringAsFixed(2)}',
+                              icon: Icons.pending_actions,
+                              color: Colors.red,
+                              isSecondary: true,
+                            ),
+                          ),
+                        ],
                       ),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: _StatCard(
-                          title: 'Deuda',
-                          value: '\$${totalPendienteEquipo.toStringAsFixed(2)}',
-                          icon: Icons.pending_actions,
-                          color: Colors.red,
-                          isSecondary: true,
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: _StatCard(
-                          title: 'Gastado',
-                          value: '\$${totalGastado.toStringAsFixed(2)}',
-                          icon: Icons.shopping_cart,
-                          color: Colors.orange,
-                          isSecondary: true,
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: _StatCard(
-                          title: 'Disponible',
-                          value: '\$${disponible.toStringAsFixed(2)}',
-                          icon: Icons.account_balance,
-                          color: disponible >= 0 ? Colors.blue : Colors.red,
-                          isSecondary: true,
-                        ),
+                      const SizedBox(height: 8),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: _StatCard(
+                              title: 'Gastado',
+                              value: '€${totalGastado.toStringAsFixed(2)}',
+                              icon: Icons.shopping_cart,
+                              color: Colors.orange,
+                              isSecondary: true,
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: _StatCard(
+                              title: 'Disponible',
+                              value: '€${disponible.toStringAsFixed(2)}',
+                              icon: Icons.account_balance,
+                              color: disponible >= 0 ? Colors.blue : Colors.red,
+                              isSecondary: true,
+                            ),
+                          ),
+                        ],
                       ),
                     ],
                   ),
@@ -306,20 +314,22 @@ class AdminDashboard extends StatelessWidget {
                       Expanded(
                         child: _StatCard(
                           title: 'Mi Pendiente',
-                          value: '\$${miPendiente.toStringAsFixed(2)}',
+                          value: '€${miPendiente.toStringAsFixed(2)}',
                           icon: Icons.warning_amber,
                           color: miPendiente > 0 ? Colors.orange : Colors.grey,
                           isSecondary: true,
+                          showIcon: false,
                         ),
                       ),
                       const SizedBox(width: 12),
                       Expanded(
                         child: _StatCard(
                           title: 'Mi Pagado',
-                          value: '\$${miPagado.toStringAsFixed(2)}',
+                          value: '€${miPagado.toStringAsFixed(2)}',
                           icon: Icons.check_circle_outline,
                           color: Colors.grey,
                           isSecondary: true,
+                          showIcon: false,
                         ),
                       ),
                     ],
@@ -327,14 +337,6 @@ class AdminDashboard extends StatelessWidget {
                   
                   const SizedBox(height: 20),
                   const Divider(),
-                  const SizedBox(height: 20),
-                  
-                  Text(
-                    '⚡ Acciones Rápidas',
-                    style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                          fontWeight: FontWeight.bold,
-                        ),
-                  ),
                   const SizedBox(height: 16),
                   
                   Row(
@@ -462,47 +464,55 @@ class _PlayerDashboardState extends State<PlayerDashboard> {
                       ),
                       const SizedBox(height: 16),
                       
-                      // Los 4 campos en una sola fila
-                      Row(
+                      // 2x2 estructura compacta
+                      Column(
                         children: [
-                          Expanded(
-                            child: _StatCard(
-                              title: 'Recaudado',
-                              value: '\$${recaudado.toStringAsFixed(2)}',
-                              icon: Icons.monetization_on,
-                              color: Colors.green,
-                              isSecondary: true,
-                            ),
+                          Row(
+                            children: [
+                              Expanded(
+                                child: _StatCard(
+                                  title: 'Recaudado',
+                                  value: '€${recaudado.toStringAsFixed(2)}',
+                                  icon: Icons.monetization_on,
+                                  color: Colors.green,
+                                  isSecondary: true,
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                              Expanded(
+                                child: _StatCard(
+                                  title: 'Deuda',
+                                  value: '€${totalPendienteEquipo.toStringAsFixed(2)}',
+                                  icon: Icons.pending_actions,
+                                  color: Colors.red,
+                                  isSecondary: true,
+                                ),
+                              ),
+                            ],
                           ),
-                          const SizedBox(width: 8),
-                          Expanded(
-                            child: _StatCard(
-                              title: 'Deuda',
-                              value: '\$${totalPendienteEquipo.toStringAsFixed(2)}',
-                              icon: Icons.pending_actions,
-                              color: Colors.red,
-                              isSecondary: true,
-                            ),
-                          ),
-                          const SizedBox(width: 8),
-                          Expanded(
-                            child: _StatCard(
-                              title: 'Gastado',
-                              value: '\$${gastado.toStringAsFixed(2)}',
-                              icon: Icons.shopping_cart,
-                              color: Colors.orange,
-                              isSecondary: true,
-                            ),
-                          ),
-                          const SizedBox(width: 8),
-                          Expanded(
-                            child: _StatCard(
-                              title: 'Disponible',
-                              value: '\$${disponible.toStringAsFixed(2)}',
-                              icon: Icons.account_balance,
-                              color: disponible >= 0 ? Colors.blue : Colors.red,
-                              isSecondary: true,
-                            ),
+                          const SizedBox(height: 8),
+                          Row(
+                            children: [
+                              Expanded(
+                                child: _StatCard(
+                                  title: 'Gastado',
+                                  value: '€${gastado.toStringAsFixed(2)}',
+                                  icon: Icons.shopping_cart,
+                                  color: Colors.orange,
+                                  isSecondary: true,
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                              Expanded(
+                                child: _StatCard(
+                                  title: 'Disponible',
+                                  value: '€${disponible.toStringAsFixed(2)}',
+                                  icon: Icons.account_balance,
+                                  color: disponible >= 0 ? Colors.blue : Colors.red,
+                                  isSecondary: true,
+                                ),
+                              ),
+                            ],
                           ),
                         ],
                       ),
@@ -543,20 +553,22 @@ class _PlayerDashboardState extends State<PlayerDashboard> {
                           Expanded(
                             child: _StatCard(
                               title: 'Mi Pendiente',
-                              value: '\$${miPendiente.toStringAsFixed(2)}',
+                              value: '€${miPendiente.toStringAsFixed(2)}',
                               icon: Icons.warning_amber,
                               color: miPendiente > 0 ? Colors.orange : Colors.grey,
                               isSecondary: true,
+                              showIcon: false,
                             ),
                           ),
                           const SizedBox(width: 12),
                           Expanded(
                             child: _StatCard(
                               title: 'Mi Pagado',
-                              value: '\$${miPagado.toStringAsFixed(2)}',
+                              value: '€${miPagado.toStringAsFixed(2)}',
                               icon: Icons.check_circle_outline,
                               color: Colors.grey,
                               isSecondary: true,
+                              showIcon: false,
                             ),
                           ),
                         ],
@@ -651,8 +663,8 @@ class _PlayerDashboardState extends State<PlayerDashboard> {
                                 Row(
                                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                                   children: [
-                                    Text('Monto: \$${fine.monto.toStringAsFixed(2)}'),
-                                    Text('Pendiente: \$${fine.montoPendiente.toStringAsFixed(2)}'),
+                                    Text('Monto: €${fine.monto.toStringAsFixed(2)}'),
+                                    Text('Pendiente: €${fine.montoPendiente.toStringAsFixed(2)}'),
                                   ],
                                 ),
                                 if (fine.notas != null && fine.notas!.isNotEmpty) ...[
@@ -720,6 +732,7 @@ class _StatCard extends StatelessWidget {
   final IconData icon;
   final Color color;
   final bool isSecondary;
+  final bool showIcon;
 
   const _StatCard({
     required this.title,
@@ -727,6 +740,7 @@ class _StatCard extends StatelessWidget {
     required this.icon,
     required this.color,
     this.isSecondary = false,
+    this.showIcon = true,
   });
 
   @override
@@ -734,21 +748,23 @@ class _StatCard extends StatelessWidget {
     return Card(
       elevation: isSecondary ? 1 : 2,
       child: Padding(
-        padding: const EdgeInsets.all(16),
+        padding: EdgeInsets.all(showIcon ? 16 : 12),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Icon(
-                  icon, 
-                  color: color, 
-                  size: isSecondary ? 24 : 32,
-                ),
-              ],
-            ),
-            const SizedBox(height: 12),
+            if (showIcon) ...[
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Icon(
+                    icon, 
+                    color: color, 
+                    size: isSecondary ? 24 : 32,
+                  ),
+                ],
+              ),
+              const SizedBox(height: 12),
+            ],
             Text(
               title,
               style: Theme.of(context).textTheme.bodyMedium?.copyWith(
