@@ -44,8 +44,11 @@ class _SplashScreenState extends State<SplashScreen> {
     Logger.auth('Carga completada - Autenticado: ${authProvider.isAuthenticated}, Email verificado: ${authProvider.isEmailVerified}');
     
     if (authProvider.isAuthenticated) {
-      // Verificar si el email está verificado
-      if (authProvider.isEmailVerified) {
+      // Verificar si el email está verificado O si tiene Google vinculado (ya verificado)
+      final hasGoogleLinked = authProvider.user?.providerData
+          .any((provider) => provider.providerId == 'google.com') ?? false;
+      
+      if (authProvider.isEmailVerified || hasGoogleLinked) {
         // Intentar restaurar la última ruta
         final lastRoute = await RouteService.getLastRoute();
         final savedRoute = lastRoute['route'];

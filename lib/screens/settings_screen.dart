@@ -791,6 +791,12 @@ class SettingsScreen extends StatelessWidget {
             backgroundColor: Colors.green,
           ),
         );
+        
+        // Reabrir modal con estado actualizado
+        await Future.delayed(const Duration(milliseconds: 500));
+        if (dialogContext.mounted) {
+          _showLinkAccountDialog(dialogContext, authProvider);
+        }
       }
     } catch (e) {
       if (dialogContext.mounted) {
@@ -902,6 +908,12 @@ class SettingsScreen extends StatelessWidget {
               backgroundColor: Colors.green,
             ),
           );
+          
+          // Reabrir modal con estado actualizado
+          await Future.delayed(const Duration(milliseconds: 500));
+          if (dialogContext.mounted) {
+            _showLinkAccountDialog(dialogContext, authProvider);
+          }
         }
       } catch (e) {
         if (dialogContext.mounted) {
@@ -950,13 +962,19 @@ class SettingsScreen extends StatelessWidget {
         await authProvider.unlinkProvider(providerId);
         
         if (dialogContext.mounted) {
-          Navigator.pop(dialogContext); // Cerrar diálogo de providers
+          Navigator.pop(dialogContext); // Cerrar diálogo de confirmación
           ScaffoldMessenger.of(dialogContext).showSnackBar(
             SnackBar(
               content: Text('✅ $providerName desvinculado'),
               backgroundColor: Colors.green,
             ),
           );
+          
+          // Reabrir modal con estado actualizado
+          await Future.delayed(const Duration(milliseconds: 500));
+          if (dialogContext.mounted) {
+            _showLinkAccountDialog(dialogContext, authProvider);
+          }
         }
       } catch (e) {
         if (dialogContext.mounted) {
