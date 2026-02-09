@@ -364,22 +364,37 @@ class FirestoreService {
 
       Logger.debug('Encontrados ${paymentsSnapshot.docs.length} pagos del usuario', 'TEAM');
 
-      // 3. Crear jugador temporal SIEMPRE (tenga o no multas/pagos)
+      // 3. Buscar si ya existe un jugador temporal con el mismo nombre
       // Separar nombre y apellido
       final nameParts = userName.split(' ');
       final firstName = nameParts.isNotEmpty ? nameParts[0] : userName;
       final lastName = nameParts.length > 1 ? nameParts.sublist(1).join(' ') : '';
 
-      // Crear jugador temporal con el nombre del usuario
-      final tempPlayerRef = await _firestore.collection('tempPlayers').add({
-        'teamId': teamId,
-        'nombre': firstName,
-        'apellido': lastName,
-        'createdAt': FieldValue.serverTimestamp(),
-        'createdBy': userId,
-      });
+      // Buscar temporal existente
+      final existingTempPlayers = await _firestore
+          .collection('tempPlayers')
+          .where('teamId', isEqualTo: teamId)
+          .where('nombre', isEqualTo: firstName)
+          .where('apellido', isEqualTo: lastName)
+          .get();
 
-      Logger.debug('Jugador temporal creado: ${tempPlayerRef.id}', 'TEAM');
+      DocumentReference tempPlayerRef;
+      
+      if (existingTempPlayers.docs.isNotEmpty) {
+        // Reutilizar el temporal existente
+        tempPlayerRef = existingTempPlayers.docs.first.reference;
+        Logger.team('♻️ Reutilizando jugador temporal existente: ${tempPlayerRef.id}');
+      } else {
+        // Crear nuevo jugador temporal
+        tempPlayerRef = await _firestore.collection('tempPlayers').add({
+          'teamId': teamId,
+          'nombre': firstName,
+          'apellido': lastName,
+          'createdAt': FieldValue.serverTimestamp(),
+          'createdBy': userId,
+        });
+        Logger.debug('Jugador temporal creado: ${tempPlayerRef.id}', 'TEAM');
+      }
       
       // 4. Transferir todas las multas al jugador temporal (si existen)
       if (finesSnapshot.docs.isNotEmpty) {
@@ -505,22 +520,37 @@ class FirestoreService {
 
       Logger.debug('Encontradas ${finesSnapshot.docs.length} multas del jugador', 'TEAM');
 
-      // 2. Crear jugador temporal SIEMPRE (tenga o no multas/pagos)
+      // 2. Buscar si ya existe un jugador temporal con el mismo nombre
       // Separar nombre y apellido
       final nameParts = userName.split(' ');
       final firstName = nameParts.isNotEmpty ? nameParts[0] : userName;
       final lastName = nameParts.length > 1 ? nameParts.sublist(1).join(' ') : '';
 
-      // Crear jugador temporal con el nombre del usuario
-      final tempPlayerRef = await _firestore.collection('tempPlayers').add({
-        'teamId': teamId,
-        'nombre': firstName,
-        'apellido': lastName,
-        'createdAt': FieldValue.serverTimestamp(),
-        'createdBy': 'admin_kick',
-      });
+      // Buscar temporal existente
+      final existingTempPlayers = await _firestore
+          .collection('tempPlayers')
+          .where('teamId', isEqualTo: teamId)
+          .where('nombre', isEqualTo: firstName)
+          .where('apellido', isEqualTo: lastName)
+          .get();
 
-      Logger.debug('Jugador temporal creado: ${tempPlayerRef.id}', 'TEAM');
+      DocumentReference tempPlayerRef;
+      
+      if (existingTempPlayers.docs.isNotEmpty) {
+        // Reutilizar el temporal existente
+        tempPlayerRef = existingTempPlayers.docs.first.reference;
+        Logger.team('♻️ Reutilizando jugador temporal existente: ${tempPlayerRef.id}');
+      } else {
+        // Crear nuevo jugador temporal
+        tempPlayerRef = await _firestore.collection('tempPlayers').add({
+          'teamId': teamId,
+          'nombre': firstName,
+          'apellido': lastName,
+          'createdAt': FieldValue.serverTimestamp(),
+          'createdBy': 'admin_kick',
+        });
+        Logger.debug('Jugador temporal creado: ${tempPlayerRef.id}', 'TEAM');
+      }
 
       // 3. Si tiene multas, transferirlas al jugador temporal
       if (finesSnapshot.docs.isNotEmpty) {
