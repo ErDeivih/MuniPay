@@ -128,12 +128,12 @@ class SettingsScreen extends StatelessWidget {
                   onTap: () => _showInvitationCodeDialog(context),
                 ),
                 _SettingsItem(
-                  icon: Icons.backup,
+                  icon: Icons.cloud_download,
                   title: 'Descargar Backup Completo',
                   onTap: () => _exportSummary(context),
                 ),
                 _SettingsItem(
-                  icon: Icons.history,
+                  icon: Icons.list_alt,
                   title: 'Historial de Acciones',
                   subtitle: 'Ver todas las modificaciones realizadas',
                   onTap: () => Navigator.of(context).push(
