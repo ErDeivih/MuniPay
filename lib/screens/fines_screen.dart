@@ -579,11 +579,11 @@ class _FineDetailScreenState extends State<FineDetailScreen> {
                           'Sanción:',
                           fine.sancionName.isEmpty ? 'Multa manual' : fine.sancionName,
                         ),
-                        _InfoRow('Monto Total:', '�${fine.monto.toStringAsFixed(2)}'),
-                        _InfoRow('Monto Pagado:', '�${fine.montoPagado.toStringAsFixed(2)}'),
+                        _InfoRow('Monto Total:', '€${fine.monto.toStringAsFixed(2)}'),
+                        _InfoRow('Monto Pagado:', '€${fine.montoPagado.toStringAsFixed(2)}'),
                         _InfoRow(
                           'Monto Pendiente:',
-                          '�${fine.montoPendiente.toStringAsFixed(2)}',
+                          '€${fine.montoPendiente.toStringAsFixed(2)}',
                           valueStyle: const TextStyle(
                             fontWeight: FontWeight.bold,
                             fontSize: 18,
@@ -764,7 +764,7 @@ class _FineDetailScreenState extends State<FineDetailScreen> {
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
                                   Text(
-                                    '�${payment.montoPagado.toStringAsFixed(2)}',
+                                    '€${payment.montoPagado.toStringAsFixed(2)}',
                                     style: Theme.of(context).textTheme.titleMedium?.copyWith(
                                           fontWeight: FontWeight.bold,
                                         ),
