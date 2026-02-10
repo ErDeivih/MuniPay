@@ -57,22 +57,27 @@ class AuditLogService {
   }) {
     Logger.debug('Obteniendo logs del equipo: $teamId', 'AUDIT');
 
-    Query query = _firestore
+    // Query básico solo con teamId y timestamp (requiere solo 1 índice simple)
+    return _firestore
         .collection('auditLogs')
         .where('teamId', isEqualTo: teamId)
         .orderBy('timestamp', descending: true)
-        .limit(limit);
+        .limit(limit * 2) // Traer más para filtrar en memoria
+        .snapshots()
+        .map((snapshot) {
+      // Convertir a objetos
+      var logs = snapshot.docs.map((doc) => AuditLog.fromFirestore(doc)).toList();
 
-    // Aplicar filtros opcionales
-    if (filterEntityType != null) {
-      query = query.where('entityType', isEqualTo: filterEntityType);
-    }
-    if (filterActionType != null) {
-      query = query.where('actionType', isEqualTo: filterActionType);
-    }
+      // Filtrar en memoria (evita necesidad de índices compuestos)
+      if (filterEntityType != null) {
+        logs = logs.where((log) => log.entityType == filterEntityType).toList();
+      }
+      if (filterActionType != null) {
+        logs = logs.where((log) => log.actionType == filterActionType).toList();
+      }
 
-    return query.snapshots().map((snapshot) {
-      return snapshot.docs.map((doc) => AuditLog.fromFirestore(doc)).toList();
+      // Aplicar límite después de filtrar
+      return logs.take(limit).toList();
     });
   }
 
