@@ -337,11 +337,11 @@ class _FinesScreenState extends State<FinesScreen> {
                 children: [
                   Text('Jugador: ${fine.jugadorName}'),
                   Text('Sanción: ${fine.sancionName.isEmpty ? 'Multa manual' : fine.sancionName}'),
-                  Text('Monto: �${fine.monto.toStringAsFixed(2)}'),
+                  Text('Monto: €${fine.monto.toStringAsFixed(2)}'),
                   if (hasPagos) ...[
                     const SizedBox(height: 4),
                     Text(
-                      'Pagado: �${fine.montoPagado.toStringAsFixed(2)}',
+                      'Pagado: €${fine.montoPagado.toStringAsFixed(2)}',
                       style: const TextStyle(
                         color: Colors.orange,
                         fontWeight: FontWeight.bold,
@@ -1173,7 +1173,7 @@ class _NewFineScreenState extends State<NewFineScreen> {
                             return DropdownMenuItem(
                               value: sanction.id,
                               child: Text(
-                                '${sanction.nombre} (${sanction.tieneMultiplicador ? sanction.formatoCompleto : "�${sanction.monto}"})'
+                                '${sanction.nombre} (${sanction.tieneMultiplicador ? sanction.formatoCompleto : "€${sanction.monto}"})'
                               ),
                             );
                           }),
@@ -1259,12 +1259,12 @@ class _NewFineScreenState extends State<NewFineScreen> {
                                     children: [
                                       Expanded(
                                         child: Text(
-                                          'Cálculo: �${_selectedSanction!.monto.toStringAsFixed(2)} + ${_cantidadMultController.text} ${_selectedSanction!.unidadMultiplicador} × �${_selectedSanction!.valorMultiplicador!.toStringAsFixed(2)}',
+                                          'Cálculo: €${_selectedSanction!.monto.toStringAsFixed(2)} + ${_cantidadMultController.text} ${_selectedSanction!.unidadMultiplicador} × €${_selectedSanction!.valorMultiplicador!.toStringAsFixed(2)}',
                                           style: const TextStyle(fontSize: 12),
                                         ),
                                       ),
                                       Text(
-                                        '= �${(_selectedSanction!.monto + (double.parse(_cantidadMultController.text) * _selectedSanction!.valorMultiplicador!)).toStringAsFixed(2)}',
+                                        '= €${(_selectedSanction!.monto + (double.parse(_cantidadMultController.text) * _selectedSanction!.valorMultiplicador!)).toStringAsFixed(2)}',
                                         style: const TextStyle(
                                           fontWeight: FontWeight.bold,
                                           fontSize: 14,
@@ -1371,10 +1371,10 @@ class _NewFineScreenState extends State<NewFineScreen> {
           double montoMultiplicador = cantidadMult * _selectedSanction!.valorMultiplicador!;
           montoFinal = montoBase + montoMultiplicador;
           
-          detalleCalculo = 'Base: �${montoBase.toStringAsFixed(2)} + '
+          detalleCalculo = 'Base: €${montoBase.toStringAsFixed(2)} + '
               '${cantidadMult.toStringAsFixed(0)} ${_selectedSanction!.unidadMultiplicador} × '
-              '�${_selectedSanction!.valorMultiplicador!.toStringAsFixed(2)} = '
-              '�${montoFinal.toStringAsFixed(2)}';
+              '€${_selectedSanction!.valorMultiplicador!.toStringAsFixed(2)} = '
+              '€${montoFinal.toStringAsFixed(2)}';
         }
       }
 

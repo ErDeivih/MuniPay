@@ -1328,17 +1328,24 @@ class FirestoreService {
       Fine fine = Fine.fromFirestore(fineDoc);
 
       // Verificar que haya duplicaciones que deshacer
-      if (fine.vecesDuplicada == 0 || fine.historialDuplicaciones.isEmpty) {
+      if (fine.vecesDuplicada == 0) {
         throw Exception('No hay duplicaciones para deshacer');
       }
 
-      // Obtener última entrada del historial y verificar que sea una duplicación
-      Map<String, dynamic> ultimaEntrada = fine.historialDuplicaciones.last;
-      if (ultimaEntrada['accion'] != 'duplicar') {
-        throw Exception('La última acción no fue una duplicación');
+      // Buscar la última duplicación en el historial (ignorando deshaceres)
+      Map<String, dynamic>? ultimaDuplicacion;
+      for (int i = fine.historialDuplicaciones.length - 1; i >= 0; i--) {
+        if (fine.historialDuplicaciones[i]['accion'] == 'duplicar') {
+          ultimaDuplicacion = fine.historialDuplicaciones[i];
+          break;
+        }
       }
       
-      double montoAnterior = (ultimaEntrada['montoAnterior'] ?? fine.montoOriginal).toDouble();
+      if (ultimaDuplicacion == null) {
+        throw Exception('No se encontró ninguna duplicación en el historial');
+      }
+      
+      double montoAnterior = (ultimaDuplicacion['montoAnterior'] ?? fine.montoOriginal).toDouble();
       
       // Calcular nuevo monto pendiente
       double nuevoMontoPendiente = montoAnterior - fine.montoPagado;
