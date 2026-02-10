@@ -1,4 +1,5 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:uuid/uuid.dart';
 import 'dart:math';
 import '../models/models.dart';
@@ -8,6 +9,7 @@ import 'stats_aggregation_service.dart';
 
 class FirestoreService {
   final FirebaseFirestore _firestore = FirebaseFirestore.instance;
+  final FirebaseAuth _auth = FirebaseAuth.instance;
   final Random _random = Random();
   final StatsAggregationService _statsService = StatsAggregationService();
   final AuditLogService _auditService = AuditLogService();
@@ -15,6 +17,26 @@ class FirestoreService {
   // Getter público para acceder a Firestore desde las pantallas
 
   FirebaseFirestore get db => _firestore;
+
+  // Helper para obtener info del usuario actual
+  Future<Map<String, String>?> _getCurrentUserInfo() async {
+    try {
+      final user = _auth.currentUser;
+      if (user == null) return null;
+
+      final userDoc = await _firestore.collection('users').doc(user.uid).get();
+      if (!userDoc.exists) return null;
+
+      final userData = userDoc.data() as Map<String, dynamic>;
+      return {
+        'userId': user.uid,
+        'userName': userData['displayName'] ?? user.email ?? 'Usuario',
+      };
+    } catch (e) {
+      Logger.error('Error obteniendo info de usuario actual', error: e, tag: 'AUDIT');
+      return null;
+    }
+  }
 
   // ==================== TEAMS ====================
 
@@ -259,7 +281,34 @@ class FirestoreService {
           .get();
 
       if (query.docs.isNotEmpty) {
+        final memberData = query.docs.first.data() as Map<String, dynamic>;
+        final oldRole = memberData['rol'];
+        final memberName = memberData['userName'];
+        
         await query.docs.first.reference.update({'rol': newRole});
+
+        // Registrar acción en auditoría
+        final changedBy = await _getCurrentUserInfo();
+        if (changedBy != null) {
+          await _auditService.logAction(
+            teamId: teamId,
+            userId: changedBy['userId']!,
+            userName: changedBy['userName']!,
+            actionType: 'update',
+            entityType: 'member',
+            entityId: userId,
+            entityName: memberName,
+            dataBefore: {'rol': oldRole},
+            dataAfter: {'rol': newRole},
+            description: AuditLogService.generateDescription(
+              actionType: 'update',
+              entityType: 'member',
+              entityName: memberName,
+              dataBefore: {'rol': oldRole},
+              dataAfter: {'rol': newRole},
+            ),
+          );
+        }
       }
     } catch (e) {
       rethrow;
@@ -691,6 +740,21 @@ class FirestoreService {
 
       // 4. Eliminar al usuario del equipo
       await _firestore.collection('teamMembers').doc('${teamId}_$userId').delete();
+
+      // Registrar acción en auditoría
+      final kickedBy = await _getCurrentUserInfo();
+      if (kickedBy != null) {
+        await _auditService.logAction(
+          teamId: teamId,
+          userId: kickedBy['userId']!,
+          userName: kickedBy['userName']!,
+          actionType: 'delete',
+          entityType: 'member',
+          entityId: userId,
+          entityName: userName,
+          description: 'Expulsó a $userName del equipo',
+        );
+      }
 
       Logger.team('Jugador expulsado del equipo exitosamente');
     } catch (e) {
@@ -1472,6 +1536,20 @@ class FirestoreService {
         'historialDuplicaciones': nuevoHistorial,
       });
 
+      // Registrar acción en auditoría
+      await _auditService.logAction(
+        teamId: fine.teamId,
+        userId: userId,
+        userName: userName,
+        actionType: 'update',
+        entityType: 'fine',
+        entityId: fineId,
+        entityName: fine.jugadorName,
+        dataBefore: {'monto': fine.monto},
+        dataAfter: {'monto': nuevoMonto, 'accion': 'duplicar'},
+        description: 'Duplicó la multa de ${fine.jugadorName}: ${fine.monto}€ → ${nuevoMonto}€',
+      );
+
       Logger.firebase('Multa duplicada: ${fine.monto}€ → $nuevoMonto€', 'FINE');
     } catch (e) {
       Logger.error('Error duplicando multa', error: e, tag: 'FINE');
@@ -1560,6 +1638,20 @@ class FirestoreService {
         'vecesDuplicada': fine.vecesDuplicada - 1,
         'historialDuplicaciones': nuevoHistorial,
       });
+
+      // Registrar acción en auditoría
+      await _auditService.logAction(
+        teamId: fine.teamId,
+        userId: userId,
+        userName: userName,
+        actionType: 'update',
+        entityType: 'fine',
+        entityId: fineId,
+        entityName: fine.jugadorName,
+        dataBefore: {'monto': fine.monto},
+        dataAfter: {'monto': montoAnterior, 'accion': 'deshacer duplicación'},
+        description: 'Deshizo duplicación de multa de ${fine.jugadorName}: ${fine.monto}€ → ${montoAnterior}€',
+      );
 
       Logger.firebase('Duplicación deshecha: ${fine.monto}€ → $montoAnterior€', 'FINE');
     } catch (e) {
