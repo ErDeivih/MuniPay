@@ -14,6 +14,7 @@ import '../models/models.dart';
 import '../utils/error_handler.dart';
 import '../utils/logger.dart';
 
+import 'auth_screen.dart';
 import 'team_selection_screen.dart';
 import 'sanctions_screen.dart';
 import 'members_screen.dart';
@@ -187,16 +188,23 @@ class SettingsScreen extends StatelessWidget {
                       // Limpiar ruta guardada al hacer logout
                       await RouteService.clearRoute();
                       await authProvider.signOut();
-                      // Esperar un momento para que se actualice el estado
-                      await Future.delayed(const Duration(milliseconds: 100));
+                      // Esperar a que se actualice el estado
+                      await Future.delayed(const Duration(milliseconds: 300));
                       if (context.mounted) {
-                        Navigator.of(context).pushNamedAndRemoveUntil('/', (route) => false);
+                        // Navegar directamente a AuthScreen en lugar de SplashScreen
+                        Navigator.of(context).pushAndRemoveUntil(
+                          MaterialPageRoute(builder: (_) => const AuthScreen()),
+                          (route) => false,
+                        );
                       }
                     } catch (e) {
                       Logger.error('Error al cerrar sesión', error: e, tag: 'SETTINGS');
                       if (context.mounted) {
-                        // Forzar navegación incluso si hay error
-                        Navigator.of(context).pushNamedAndRemoveUntil('/', (route) => false);
+                        // Forzar navegación a AuthScreen incluso si hay error
+                        Navigator.of(context).pushAndRemoveUntil(
+                          MaterialPageRoute(builder: (_) => const AuthScreen()),
+                          (route) => false,
+                        );
                       }
                     }
                   }
