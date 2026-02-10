@@ -392,7 +392,12 @@ class _PaymentsScreenState extends State<PaymentsScreen> {
 
     if (shouldDelete == true && context.mounted) {
       try {
-        await _firestoreService.deletePayment(payment.id);
+        final authProvider = Provider.of<AuthProvider>(context, listen: false);
+        await _firestoreService.deletePayment(
+          payment.id,
+          userId: authProvider.user!.uid,
+          userName: authProvider.userProfile?.nombreCompleto ?? authProvider.user!.email ?? 'Admin',
+        );
 
         if (context.mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
@@ -716,6 +721,7 @@ class _RegisterPaymentScreenState extends State<RegisterPaymentScreen> {
         montoPagado: double.parse(_montoController.text),
         registradoPor: authProvider.user!.uid,
         jugadorName: jugadorName,
+        registradoPorNombre: authProvider.userProfile?.nombreCompleto ?? authProvider.user!.email ?? 'Admin',
       );
 
       if (mounted) {

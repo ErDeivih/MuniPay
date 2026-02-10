@@ -390,7 +390,12 @@ class _FinesScreenState extends State<FinesScreen> {
 
     if (shouldDelete == true && context.mounted) {
       try {
-        await _firestoreService.deleteFine(fine.id);
+        final authProvider = Provider.of<AuthProvider>(context, listen: false);
+        await _firestoreService.deleteFine(
+          fine.id,
+          userId: authProvider.user!.uid,
+          userName: authProvider.userProfile?.nombreCompleto ?? authProvider.user!.email ?? 'Admin',
+        );
 
         if (context.mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
@@ -1378,6 +1383,8 @@ class _NewFineScreenState extends State<NewFineScreen> {
         }
       }
 
+      final authProvider = Provider.of<AuthProvider>(context, listen: false);
+      
       await _firestoreService.createFine(
         teamId: teamProvider.currentTeam!.id,
         jugadorId: jugadorId,
@@ -1385,11 +1392,12 @@ class _NewFineScreenState extends State<NewFineScreen> {
         sancionId: _selectedSancionId,
         monto: montoFinal,
         notas: _notasController.text.isEmpty ? null : _notasController.text,
-        creadoPor: 'admin',
+        creadoPor: authProvider.user!.uid,
         jugadorName: jugadorName,
         sancionName: sancionName,
         cantidadMultiplicador: cantidadMult,
         detalleCalculo: detalleCalculo,
+        creadoPorNombre: authProvider.userProfile?.nombreCompleto ?? authProvider.user!.email ?? 'Admin',
       );
 
       if (mounted) {
