@@ -1,5 +1,6 @@
 import 'package:firebase_analytics/firebase_analytics.dart';
 import 'package:firebase_performance/firebase_performance.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import '../utils/logger.dart';
 
 /// Servicio centralizado para Firebase Analytics y Performance Monitoring
@@ -19,15 +20,32 @@ class AnalyticsService {
   static final FirebaseAnalytics _analytics = FirebaseAnalytics.instance;
   static final FirebasePerformance _performance = FirebasePerformance.instance;
 
+  // Helper para evitar errores en web
+  static Future<void> _safeLogEvent(Future<void> Function() logFunction) async {
+    if (kIsWeb) {
+      // En web, Analytics puede fallar - ignorar errores silenciosamente
+      try {
+        await logFunction().catchError((e) => null);
+      } catch (e) {
+        // Ignorar completamente en web
+      }
+    } else {
+      try {
+        await logFunction();
+      } catch (e) {
+        Logger.debug('Analytics error (no crítico): $e', 'ANALYTICS');
+      }
+    }
+  }
+
   // ==================== SCREEN TRACKING ====================
 
   /// Registrar visita a una pantalla
   static Future<void> logScreenView(String screenName) async {
-    try {
-      await _analytics.logScreenView(
-        screenName: screenName,
-        screenClass: screenName,
-      );
+    await _safeLogEvent(() => _analytics.logScreenView(
+      screenName: screenName,
+      screenClass: screenName,
+    ));
       Logger.debug('Screen view: $screenName', 'ANALYTICS');
     } catch (e) {
       Logger.error('Error logging screen view', error: e, tag: 'ANALYTICS');
@@ -50,7 +68,7 @@ class AnalyticsService {
           'docs_count': documentsRead,
           'query_type': queryType ?? 'unknown',
         },
-      );
+      ).catchError((e) => null); // Ignorar errores en web
       Logger.debug(
         'Firestore read: $collection ($documentsRead docs)',
         'ANALYTICS',
@@ -72,7 +90,7 @@ class AnalyticsService {
           'collection': collection,
           'operation': operation,
         },
-      );
+      ).catchError((e) => null);
     } catch (e) {
       Logger.error('Error logging firestore write', error: e, tag: 'ANALYTICS');
     }
