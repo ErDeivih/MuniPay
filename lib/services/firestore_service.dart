@@ -1500,19 +1500,30 @@ class FirestoreService {
       }
 
       // Buscar la última duplicación en el historial (ignorando deshaceres)
-      Map<String, dynamic>? ultimaDuplicacion;
+      // IMPORTANTE: Contar duplicaciones activas vs deshaceres
+      int duplicacionesActivas = 0;
+      Map<String, dynamic>? ultimaDuplicacionActiva;
+      
       for (int i = fine.historialDuplicaciones.length - 1; i >= 0; i--) {
-        if (fine.historialDuplicaciones[i]['accion'] == 'duplicar') {
-          ultimaDuplicacion = fine.historialDuplicaciones[i];
+        final entry = fine.historialDuplicaciones[i];
+        if (entry['accion'] == 'duplicar') {
+          duplicacionesActivas++;
+        } else if (entry['accion'] == 'deshacer') {
+          duplicacionesActivas--;
+        }
+        
+        // Si encontramos una duplicación y aún hay duplicaciones activas, esa es la última activa
+        if (entry['accion'] == 'duplicar' && ultimaDuplicacionActiva == null && duplicacionesActivas > 0) {
+          ultimaDuplicacionActiva = entry;
           break;
         }
       }
       
-      if (ultimaDuplicacion == null) {
-        throw Exception('No se encontró ninguna duplicación en el historial');
+      if (ultimaDuplicacionActiva == null) {
+        throw Exception('No se encontró ninguna duplicación activa en el historial');
       }
       
-      double montoAnterior = (ultimaDuplicacion['montoAnterior'] ?? fine.montoOriginal).toDouble();
+      double montoAnterior = (ultimaDuplicacionActiva['montoAnterior'] ?? fine.montoOriginal).toDouble();
       
       // Calcular nuevo monto pendiente
       double nuevoMontoPendiente = montoAnterior - fine.montoPagado;
