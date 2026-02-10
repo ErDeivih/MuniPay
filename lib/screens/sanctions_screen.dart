@@ -274,7 +274,10 @@ class SanctionCatalogScreen extends StatelessWidget {
     final nombreController = TextEditingController(text: sanction.nombre);
     final montoController = TextEditingController(text: sanction.monto.toString());
     final descripcionController = TextEditingController(text: sanction.descripcionIncremento ?? '');
+    final unidadController = TextEditingController(text: sanction.unidadMultiplicador ?? '');
+    final valorMultController = TextEditingController(text: sanction.valorMultiplicador?.toString() ?? '');
     final formKey = GlobalKey<FormState>();
+    bool tieneMultiplicador = sanction.tieneMultiplicador;
 
     showDialog(
       context: context,
@@ -298,7 +301,7 @@ class SanctionCatalogScreen extends StatelessWidget {
                   ),
                   const SizedBox(height: 16),
                   CustomTextField(
-                    label: 'Monto',
+                    label: tieneMultiplicador ? 'Monto Base' : 'Monto',
                     controller: montoController,
                     keyboardType: const TextInputType.numberWithOptions(decimal: true),
                     validator: (value) {
@@ -307,6 +310,71 @@ class SanctionCatalogScreen extends StatelessWidget {
                       return null;
                     },
                   ),
+                  const SizedBox(height: 8),
+                  CheckboxListTile(
+                    title: const Text('Tiene cantidad variable'),
+                    subtitle: const Text('Ej: multa por minutos tarde, prendas olvidadas'),
+                    value: tieneMultiplicador,
+                    onChanged: (value) => setState(() => tieneMultiplicador = value ?? false),
+                    contentPadding: EdgeInsets.zero,
+                  ),
+                  if (tieneMultiplicador) ...[
+                    const SizedBox(height: 8),
+                    Container(
+                      padding: const EdgeInsets.all(12),
+                      decoration: BoxDecoration(
+                        color: Colors.blue.withValues(alpha: 0.1),
+                        borderRadius: BorderRadius.circular(8),
+                        border: Border.all(color: Colors.blue.withValues(alpha: 0.3)),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const Text(
+                            'Configuración del Multiplicador',
+                            style: TextStyle(
+                              fontWeight: FontWeight.bold,
+                              fontSize: 12,
+                            ),
+                          ),
+                          const SizedBox(height: 12),
+                          CustomTextField(
+                            label: 'Unidad (ej: minutos, prendas, faltas)',
+                            controller: unidadController,
+                            validator: (value) {
+                              if (tieneMultiplicador && (value == null || value.isEmpty)) {
+                                return 'Requerido';
+                              }
+                              return null;
+                            },
+                          ),
+                          const SizedBox(height: 12),
+                          CustomTextField(
+                            label: 'Costo por unidad (ej: 0.10)',
+                            controller: valorMultController,
+                            keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                            validator: (value) {
+                              if (tieneMultiplicador) {
+                                if (value == null || value.isEmpty) return 'Requerido';
+                                if (double.tryParse(value) == null) return 'Número inválido';
+                              }
+                              return null;
+                            },
+                          ),
+                          const SizedBox(height: 8),
+                          if (montoController.text.isNotEmpty && valorMultController.text.isNotEmpty)
+                            Text(
+                              'Ejemplo: €${montoController.text} + 10 ${unidadController.text} × €${valorMultController.text} = €${(double.tryParse(montoController.text) ?? 0) + (10 * (double.tryParse(valorMultController.text) ?? 0))}',
+                              style: TextStyle(
+                                fontSize: 11,
+                                color: Colors.grey[600],
+                                fontStyle: FontStyle.italic,
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
+                  ],
                   const SizedBox(height: 16),
                   CustomTextField(
                     label: 'Descripción (opcional)',
@@ -335,6 +403,9 @@ class SanctionCatalogScreen extends StatelessWidget {
                       descripcionIncremento: descripcionController.text.trim().isEmpty
                           ? null
                           : descripcionController.text.trim(),
+                      tieneMultiplicador: tieneMultiplicador,
+                      unidadMultiplicador: tieneMultiplicador ? unidadController.text.trim() : null,
+                      valorMultiplicador: tieneMultiplicador ? double.parse(valorMultController.text) : null,
                     );
 
                     if (context.mounted) {

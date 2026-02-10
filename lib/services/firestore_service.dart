@@ -417,12 +417,18 @@ class FirestoreService {
     required String nombre,
     required double monto,
     String? descripcionIncremento,
+    bool? tieneMultiplicador,
+    String? unidadMultiplicador,
+    double? valorMultiplicador,
   }) async {
     try {
       await _firestore.collection('sanctions').doc(sanctionId).update({
         'nombre': nombre,
         'monto': monto,
         'descripcionIncremento': descripcionIncremento,
+        'tieneMultiplicador': tieneMultiplicador ?? false,
+        'unidadMultiplicador': unidadMultiplicador,
+        'valorMultiplicador': valorMultiplicador,
       });
     } catch (e) {
       rethrow;

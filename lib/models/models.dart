@@ -213,9 +213,9 @@ class Sanction {
   // Helper para mostrar el formato de la sanción
   String get formatoCompleto {
     if (!tieneMultiplicador) {
-      return '\$$monto';
+      return '€$monto';
     }
-    return '\$${monto.toStringAsFixed(2)} + \$${valorMultiplicador?.toStringAsFixed(2)}/$unidadMultiplicador';
+    return '€${monto.toStringAsFixed(2)} + €${valorMultiplicador?.toStringAsFixed(2)}/$unidadMultiplicador';
   }
 }
 
