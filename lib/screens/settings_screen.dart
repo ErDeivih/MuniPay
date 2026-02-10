@@ -132,16 +132,17 @@ class SettingsScreen extends StatelessWidget {
                   title: 'Descargar Backup Completo',
                   onTap: () => _exportSummary(context),
                 ),
-                _SettingsItem(
-                  icon: Icons.list_alt,
-                  title: 'Historial de Acciones',
-                  subtitle: 'Ver todas las modificaciones realizadas',
-                  onTap: () => Navigator.of(context).push(
-                    MaterialPageRoute(
-                      builder: (_) => AuditLogsScreen(teamId: teamProvider.currentTeam!.id),
-                    ),
-                  ),
-                ),
+                // TEMPORALMENTE DESACTIVADO - Historial de Acciones
+                // _SettingsItem(
+                //   icon: Icons.list_alt,
+                //   title: 'Historial de Acciones',
+                //   subtitle: 'Ver todas las modificaciones realizadas',
+                //   onTap: () => Navigator.of(context).push(
+                //     MaterialPageRoute(
+                //       builder: (_) => AuditLogsScreen(teamId: teamProvider.currentTeam!.id),
+                //     ),
+                //   ),
+                // ),
               ],
             ],
           ),
