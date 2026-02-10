@@ -1332,9 +1332,13 @@ class FirestoreService {
         throw Exception('No hay duplicaciones para deshacer');
       }
 
-      // Obtener última entrada del historial
-      Map<String, dynamic> ultimaDuplicacion = fine.historialDuplicaciones.last;
-      double montoAnterior = (ultimaDuplicacion['montoAnterior'] ?? fine.montoOriginal).toDouble();
+      // Obtener última entrada del historial y verificar que sea una duplicación
+      Map<String, dynamic> ultimaEntrada = fine.historialDuplicaciones.last;
+      if (ultimaEntrada['accion'] != 'duplicar') {
+        throw Exception('La última acción no fue una duplicación');
+      }
+      
+      double montoAnterior = (ultimaEntrada['montoAnterior'] ?? fine.montoOriginal).toDouble();
       
       // Calcular nuevo monto pendiente
       double nuevoMontoPendiente = montoAnterior - fine.montoPagado;

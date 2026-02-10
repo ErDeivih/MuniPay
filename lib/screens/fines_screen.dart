@@ -174,7 +174,7 @@ class _FinesScreenState extends State<FinesScreen> {
                                 style: Theme.of(context).textTheme.bodySmall,
                               ),
                               Text(
-                                '�${totalMonto.toStringAsFixed(2)}',
+                                '€${totalMonto.toStringAsFixed(2)}',
                                 style: Theme.of(context).textTheme.titleLarge?.copyWith(
                                   fontWeight: FontWeight.bold,
                                   color: Colors.red,
@@ -189,7 +189,7 @@ class _FinesScreenState extends State<FinesScreen> {
                                 style: Theme.of(context).textTheme.bodySmall,
                               ),
                               Text(
-                                '�${totalPagado.toStringAsFixed(2)}',
+                                '€${totalPagado.toStringAsFixed(2)}',
                                 style: Theme.of(context).textTheme.titleLarge?.copyWith(
                                   fontWeight: FontWeight.bold,
                                   color: Colors.green,
@@ -204,7 +204,7 @@ class _FinesScreenState extends State<FinesScreen> {
                                 style: Theme.of(context).textTheme.bodySmall,
                               ),
                               Text(
-                                '�${(totalMonto - totalPagado).toStringAsFixed(2)}',
+                                '€${(totalMonto - totalPagado).toStringAsFixed(2)}',
                                 style: Theme.of(context).textTheme.titleLarge?.copyWith(
                                   fontWeight: FontWeight.bold,
                                   color: Colors.orange,
@@ -262,10 +262,10 @@ class _FinesScreenState extends State<FinesScreen> {
                                 Column(
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
-                                    Text('Monto: �${fine.monto.toStringAsFixed(2)}'),
-                                    Text('Pagado: �${fine.montoPagado.toStringAsFixed(2)}'),
+                                    Text('Monto: €${fine.monto.toStringAsFixed(2)}'),
+                                    Text('Pagado: €${fine.montoPagado.toStringAsFixed(2)}'),
                                     Text(
-                                      'Pendiente: �${fine.montoPendiente.toStringAsFixed(2)}',
+                                      'Pendiente: €${fine.montoPendiente.toStringAsFixed(2)}',
                                       style: const TextStyle(fontWeight: FontWeight.bold),
                                     ),
                                   ],
