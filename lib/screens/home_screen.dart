@@ -14,6 +14,7 @@ import 'settings_screen.dart';
 import 'sanctions_screen.dart';
 import 'members_screen.dart';
 import 'expenses_screen.dart';
+import 'statistics/statistics_screen.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -241,7 +242,7 @@ class AdminDashboard extends StatelessWidget {
                           Expanded(
                             child: _StatCard(
                               title: 'Recaudado',
-                              value: '€${totalRecaudado.toStringAsFixed(2)}',
+                              value: '${totalRecaudado.toStringAsFixed(2)}€',
                               icon: Icons.monetization_on,
                               color: Colors.green,
                               isSecondary: true,
@@ -252,7 +253,7 @@ class AdminDashboard extends StatelessWidget {
                           Expanded(
                             child: _StatCard(
                               title: 'Deuda',
-                              value: '€${totalPendienteEquipo.toStringAsFixed(2)}',
+                              value: '${totalPendienteEquipo.toStringAsFixed(2)}€',
                               icon: Icons.pending_actions,
                               color: Colors.red,
                               isSecondary: true,
@@ -267,7 +268,7 @@ class AdminDashboard extends StatelessWidget {
                           Expanded(
                             child: _StatCard(
                               title: 'Gastado',
-                              value: '€${totalGastado.toStringAsFixed(2)}',
+                              value: '${totalGastado.toStringAsFixed(2)}€',
                               icon: Icons.shopping_cart,
                               color: Colors.orange,
                               isSecondary: true,
@@ -278,7 +279,7 @@ class AdminDashboard extends StatelessWidget {
                           Expanded(
                             child: _StatCard(
                               title: 'Disponible',
-                              value: '€${disponible.toStringAsFixed(2)}',
+                              value: '${disponible.toStringAsFixed(2)}€',
                               icon: Icons.account_balance,
                               color: disponible >= 0 ? Colors.blue : Colors.red,
                               isSecondary: true,
@@ -292,21 +293,47 @@ class AdminDashboard extends StatelessWidget {
                   
                   const SizedBox(height: 16),
                   
-                  // Botón de gastos
-                  SizedBox(
-                    width: double.infinity,
-                    child: ElevatedButton.icon(
-                      onPressed: () => Navigator.of(context).push(
-                        MaterialPageRoute(builder: (_) => const ExpensesScreen()),
-                      ),
-                      icon: const Icon(Icons.receipt_long),
-                      label: const Text('Ver Gastos'),
-                      style: ElevatedButton.styleFrom(
-                        padding: const EdgeInsets.all(16),
-                        backgroundColor: Colors.blue,
-                        foregroundColor: Colors.white,
-                      ),
-                    ),
+                  // Botones en fila horizontal
+                  Builder(
+                    builder: (context) {
+                      final teamProvider = Provider.of<TeamProvider>(context);
+                      final canSeeCharts = teamProvider.isAdmin || (teamProvider.currentTeam?.jugadoresVerGraficas ?? false);
+                      
+                      return Row(
+                        children: [
+                          Expanded(
+                            child: ElevatedButton.icon(
+                              onPressed: () => Navigator.of(context).push(
+                                MaterialPageRoute(builder: (_) => const ExpensesScreen()),
+                              ),
+                              icon: const Icon(Icons.receipt_long),
+                              label: const Text('Ver Gastos'),
+                              style: ElevatedButton.styleFrom(
+                                padding: const EdgeInsets.all(16),
+                                backgroundColor: Colors.blue,
+                                foregroundColor: Colors.white,
+                              ),
+                            ),
+                          ),
+                          if (canSeeCharts) const SizedBox(width: 12),
+                          if (canSeeCharts)
+                            Expanded(
+                              child: ElevatedButton.icon(
+                                onPressed: () => Navigator.of(context).push(
+                                  MaterialPageRoute(builder: (_) => const StatisticsScreen()),
+                                ),
+                                icon: const Icon(Icons.bar_chart),
+                                label: const Text('Gráficas'),
+                                style: ElevatedButton.styleFrom(
+                                  padding: const EdgeInsets.all(16),
+                                  backgroundColor: Colors.teal,
+                                  foregroundColor: Colors.white,
+                                ),
+                              ),
+                            ),
+                        ],
+                      );
+                    },
                   ),
                   
                   const SizedBox(height: 20),
@@ -326,7 +353,7 @@ class AdminDashboard extends StatelessWidget {
                       Expanded(
                         child: _StatCard(
                           title: 'Mi Pendiente',
-                          value: '€${miPendiente.toStringAsFixed(2)}',
+                          value: '${miPendiente.toStringAsFixed(2)}€',
                           icon: Icons.warning_amber,
                           color: miPendiente > 0 ? Colors.orange : Colors.grey,
                           isSecondary: true,
@@ -337,7 +364,7 @@ class AdminDashboard extends StatelessWidget {
                       Expanded(
                         child: _StatCard(
                           title: 'Mi Pagado',
-                          value: '€${miPagado.toStringAsFixed(2)}',
+                          value: '${miPagado.toStringAsFixed(2)}€',
                           icon: Icons.check_circle_outline,
                           color: Colors.grey,
                           isSecondary: true,
@@ -484,7 +511,7 @@ class _PlayerDashboardState extends State<PlayerDashboard> {
                               Expanded(
                                 child: _StatCard(
                                   title: 'Recaudado',
-                                  value: '€${recaudado.toStringAsFixed(2)}',
+                                  value: '${recaudado.toStringAsFixed(2)}€',
                                   icon: Icons.monetization_on,
                                   color: Colors.green,
                                   isSecondary: true,
@@ -495,7 +522,7 @@ class _PlayerDashboardState extends State<PlayerDashboard> {
                               Expanded(
                                 child: _StatCard(
                                   title: 'Deuda',
-                                  value: '€${totalPendienteEquipo.toStringAsFixed(2)}',
+                                  value: '${totalPendienteEquipo.toStringAsFixed(2)}€',
                                   icon: Icons.pending_actions,
                                   color: Colors.red,
                                   isSecondary: true,
@@ -510,7 +537,7 @@ class _PlayerDashboardState extends State<PlayerDashboard> {
                               Expanded(
                                 child: _StatCard(
                                   title: 'Gastado',
-                                  value: '€${gastado.toStringAsFixed(2)}',
+                                  value: '${gastado.toStringAsFixed(2)}€',
                                   icon: Icons.shopping_cart,
                                   color: Colors.orange,
                                   isSecondary: true,
@@ -521,7 +548,7 @@ class _PlayerDashboardState extends State<PlayerDashboard> {
                               Expanded(
                                 child: _StatCard(
                                   title: 'Disponible',
-                                  value: '€${disponible.toStringAsFixed(2)}',
+                                  value: '${disponible.toStringAsFixed(2)}€',
                                   icon: Icons.account_balance,
                                   color: disponible >= 0 ? Colors.blue : Colors.red,
                                   isSecondary: true,
@@ -535,21 +562,47 @@ class _PlayerDashboardState extends State<PlayerDashboard> {
                       
                       const SizedBox(height: 16),
                       
-                      // Botón de gastos
-                      SizedBox(
-                        width: double.infinity,
-                        child: ElevatedButton.icon(
-                          onPressed: () => Navigator.of(context).push(
-                            MaterialPageRoute(builder: (_) => const ExpensesScreen()),
-                          ),
-                          icon: const Icon(Icons.receipt_long),
-                          label: const Text('Ver Gastos'),
-                          style: ElevatedButton.styleFrom(
-                            padding: const EdgeInsets.all(16),
-                            backgroundColor: Colors.blue,
-                            foregroundColor: Colors.white,
-                          ),
-                        ),
+                      // Botones en fila horizontal
+                      Builder(
+                        builder: (context) {
+                          final teamProvider = Provider.of<TeamProvider>(context);
+                          final canSeeCharts = teamProvider.isAdmin || (teamProvider.currentTeam?.jugadoresVerGraficas ?? false);
+                          
+                          return Row(
+                            children: [
+                              Expanded(
+                                child: ElevatedButton.icon(
+                                  onPressed: () => Navigator.of(context).push(
+                                    MaterialPageRoute(builder: (_) => const ExpensesScreen()),
+                                  ),
+                                  icon: const Icon(Icons.receipt_long),
+                                  label: const Text('Ver Gastos'),
+                                  style: ElevatedButton.styleFrom(
+                                    padding: const EdgeInsets.all(16),
+                                    backgroundColor: Colors.blue,
+                                    foregroundColor: Colors.white,
+                                  ),
+                                ),
+                              ),
+                              if (canSeeCharts) const SizedBox(width: 12),
+                              if (canSeeCharts)
+                                Expanded(
+                                  child: ElevatedButton.icon(
+                                    onPressed: () => Navigator.of(context).push(
+                                      MaterialPageRoute(builder: (_) => const StatisticsScreen()),
+                                    ),
+                                    icon: const Icon(Icons.bar_chart),
+                                    label: const Text('Gráficas'),
+                                    style: ElevatedButton.styleFrom(
+                                      padding: const EdgeInsets.all(16),
+                                      backgroundColor: Colors.teal,
+                                      foregroundColor: Colors.white,
+                                    ),
+                                  ),
+                                ),
+                            ],
+                          );
+                        },
                       ),
                       
                       const SizedBox(height: 20),
@@ -569,7 +622,7 @@ class _PlayerDashboardState extends State<PlayerDashboard> {
                           Expanded(
                             child: _StatCard(
                               title: 'Mi Pendiente',
-                              value: '€${miPendiente.toStringAsFixed(2)}',
+                            value: '${miPendiente.toStringAsFixed(2)}€',
                               icon: Icons.warning_amber,
                               color: miPendiente > 0 ? Colors.orange : Colors.grey,
                               isSecondary: true,
@@ -580,7 +633,7 @@ class _PlayerDashboardState extends State<PlayerDashboard> {
                           Expanded(
                             child: _StatCard(
                               title: 'Mi Pagado',
-                              value: '€${miPagado.toStringAsFixed(2)}',
+                              value: '${miPagado.toStringAsFixed(2)}€',
                               icon: Icons.check_circle_outline,
                               color: Colors.grey,
                               isSecondary: true,
@@ -679,8 +732,8 @@ class _PlayerDashboardState extends State<PlayerDashboard> {
                                 Row(
                                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                                   children: [
-                                    Text('Monto: €${fine.monto.toStringAsFixed(2)}'),
-                                    Text('Pendiente: €${fine.montoPendiente.toStringAsFixed(2)}'),
+                                    Text('Monto: ${fine.monto.toStringAsFixed(2)}€'),
+                                    Text('Pendiente: ${fine.montoPendiente.toStringAsFixed(2)}€'),
                                   ],
                                 ),
                                 if (fine.notas != null && fine.notas!.isNotEmpty) ...[

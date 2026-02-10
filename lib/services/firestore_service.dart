@@ -3,10 +3,14 @@ import 'package:uuid/uuid.dart';
 import 'dart:math';
 import '../models/models.dart';
 import '../utils/logger.dart';
+import 'audit_log_service.dart';
+import 'stats_aggregation_service.dart';
 
 class FirestoreService {
   final FirebaseFirestore _firestore = FirebaseFirestore.instance;
   final Random _random = Random();
+  final StatsAggregationService _statsService = StatsAggregationService();
+  final AuditLogService _auditService = AuditLogService();
 
   // Getter público para acceder a Firestore desde las pantallas
 
@@ -257,6 +261,22 @@ class FirestoreService {
       if (query.docs.isNotEmpty) {
         await query.docs.first.reference.update({'rol': newRole});
       }
+    } catch (e) {
+      rethrow;
+    }
+  }
+
+  // Actualizar un campo específico del equipo
+  static Future<void> updateTeamField({
+    required String teamId,
+    required String field,
+    required dynamic value,
+  }) async {
+    try {
+      await FirebaseFirestore.instance
+          .collection('teams')
+          .doc(teamId)
+          .update({field: value});
     } catch (e) {
       rethrow;
     }
@@ -957,9 +977,10 @@ class FirestoreService {
     required String sancionName,
     double? cantidadMultiplicador,
     String? detalleCalculo,
+    String? creadoPorNombre,
   }) async {
     try {
-      DocumentReference ref = await _firestore.collection('fines').add({
+      final fineData = {
         'teamId': teamId,
         'jugadorId': jugadorId,
         'tempPlayerId': tempPlayerId,
@@ -975,7 +996,52 @@ class FirestoreService {
         'sancionName': sancionName,
         'cantidadMultiplicador': cantidadMultiplicador,
         'detalleCalculo': detalleCalculo,
-      });
+      };
+
+      DocumentReference ref = await _firestore.collection('fines').add(fineData);
+
+      // Registrar acción en auditoría
+      if (creadoPorNombre != null) {
+        await _auditService.logAction(
+          teamId: teamId,
+          userId: creadoPor,
+          userName: creadoPorNombre,
+          actionType: 'create',
+          entityType: 'fine',
+          entityId: ref.id,
+          entityName: jugadorName,
+          dataAfter: {'monto': monto, 'sancionName': sancionName, 'jugadorName': jugadorName},
+          description: AuditLogService.generateDescription(
+            actionType: 'create',
+            entityType: 'fine',
+            entityName: jugadorName,
+            dataAfter: {'monto': monto, 'sancionName': sancionName},
+          ),
+        );
+      }
+
+      // ✅ OPTIMIZACIÓN: Actualizar stats agregados automáticamente
+      final fine = Fine(
+        id: ref.id,
+        teamId: teamId,
+        jugadorId: jugadorId,
+        tempPlayerId: tempPlayerId,
+        sancionId: sancionId,
+        monto: monto,
+        montoPagado: 0,
+        montoPendiente: monto,
+        estado: 'pendiente',
+        notas: notas,
+        createdAt: DateTime.now(),
+        creadoPor: creadoPor,
+        jugadorName: jugadorName,
+        sancionName: sancionName,
+        cantidadMultiplicador: cantidadMultiplicador,
+        detalleCalculo: detalleCalculo,
+      );
+      await _statsService.updateStatsOnFineCreated(fine);
+      Logger.firebase('Stats actualizados después de crear multa', 'STATS');
+
       return ref.id;
     } catch (e) {
       rethrow;
@@ -983,9 +1049,13 @@ class FirestoreService {
   }
 
   // Eliminar multa (debe eliminar también sus pagos)
-  Future<void> deleteFine(String fineId) async {
+  Future<void> deleteFine(String fineId, {String? userId, String? userName}) async {
     try {
       Logger.debug('Eliminando multa $fineId', 'FIRESTORE');
+
+      // Obtener datos de la multa antes de eliminarla (para auditoría)
+      final fineDoc = await _firestore.collection('fines').doc(fineId).get();
+      final fineData = fineDoc.data();
 
       // 1. Eliminar todos los pagos asociados a esta multa
       final paymentsSnapshot = await _firestore
@@ -1008,6 +1078,36 @@ class FirestoreService {
 
       // 2. Eliminar la multa
       await _firestore.collection('fines').doc(fineId).delete();
+
+      // Registrar acción en auditoría
+      if (userId != null && userName != null && fineData != null) {
+        await _auditService.logAction(
+          teamId: fineData['teamId'] ?? '',
+          userId: userId,
+          userName: userName,
+          actionType: 'delete',
+          entityType: 'fine',
+          entityId: fineId,
+          entityName: fineData['jugadorName'],
+          dataBefore: {'monto': fineData['monto'], 'sancionName': fineData['sancionName']},
+          description: AuditLogService.generateDescription(
+            actionType: 'delete',
+            entityType: 'fine',
+            entityName: fineData['jugadorName'],
+            dataBefore: {'monto': fineData['monto']},
+          ),
+        );
+      }
+
+      // ✅ OPTIMIZACIÓN: Recalcular stats después de eliminar
+      if (fineData != null && fineData['teamId'] != null) {
+        try {
+          await _statsService.rebuildTeamStats(fineData['teamId']);
+          Logger.firebase('Stats recalculados después de eliminar multa', 'STATS');
+        } catch (e) {
+          Logger.warning('Error recalculando stats (no crítico): $e', 'STATS');
+        }
+      }
 
       Logger.debug('Multa eliminada exitosamente', 'FIRESTORE');
     } catch (e) {
@@ -1128,6 +1228,7 @@ class FirestoreService {
     required double montoPagado,
     required String registradoPor,
     required String jugadorName,
+    String? registradoPorNombre,
   }) async {
     try {
       // Obtener la multa actual
@@ -1149,7 +1250,7 @@ class FirestoreService {
       }
 
       // Crear el registro de pago
-      await _firestore.collection('payments').add({
+      final paymentRef = await _firestore.collection('payments').add({
         'fineId': fineId,
         'teamId': teamId,
         'jugadorId': jugadorId,
@@ -1165,13 +1266,47 @@ class FirestoreService {
         'montoPendiente': nuevoMontoPendiente,
         'estado': nuevoEstado,
       });
+
+      // Registrar acción en auditoría
+      if (registradoPorNombre != null) {
+        await _auditService.logAction(
+          teamId: teamId,
+          userId: registradoPor,
+          userName: registradoPorNombre,
+          actionType: 'create',
+          entityType: 'payment',
+          entityId: paymentRef.id,
+          entityName: jugadorName,
+          dataAfter: {'montoPagado': montoPagado, 'jugadorName': jugadorName},
+          description: AuditLogService.generateDescription(
+            actionType: 'create',
+            entityType: 'payment',
+            entityName: jugadorName,
+            dataAfter: {'montoPagado': montoPagado},
+          ),
+        );
+      }
+
+      // ✅ OPTIMIZACIÓN: Actualizar stats agregados automáticamente
+      final payment = Payment(
+        id: paymentRef.id,
+        fineId: fineId,
+        teamId: teamId,
+        jugadorId: jugadorId,
+        montoPagado: montoPagado,
+        fechaPago: DateTime.now(),
+        registradoPor: registradoPor,
+        jugadorName: jugadorName,
+      );
+      await _statsService.updateStatsOnPaymentCreated(payment, teamId, jugadorId, jugadorName);
+      Logger.firebase('Stats actualizados después de registrar pago', 'STATS');
     } catch (e) {
       rethrow;
     }
   }
 
   // Eliminar pago (revierte el pago)
-  Future<void> deletePayment(String paymentId) async {
+  Future<void> deletePayment(String paymentId, {String? userId, String? userName}) async {
     try {
       Logger.debug('Eliminando pago $paymentId', 'TRANSACTION');
 
@@ -1182,6 +1317,8 @@ class FirestoreService {
       }
 
       Map<String, dynamic> paymentData = paymentDoc.data() as Map<String, dynamic>;
+      final teamId = paymentData['teamId'];
+      final jugadorName = paymentData['jugadorName'];
       String fineId = paymentData['fineId'];
       double montoPagado = (paymentData['montoPagado'] ?? 0).toDouble();
 
@@ -1224,6 +1361,36 @@ class FirestoreService {
 
       // 6. Eliminar el pago
       await _firestore.collection('payments').doc(paymentId).delete();
+
+      // Registrar acción en auditoría
+      if (userId != null && userName != null) {
+        await _auditService.logAction(
+          teamId: teamId ?? '',
+          userId: userId,
+          userName: userName,
+          actionType: 'delete',
+          entityType: 'payment',
+          entityId: paymentId,
+          entityName: jugadorName,
+          dataBefore: {'montoPagado': montoPagado},
+          description: AuditLogService.generateDescription(
+            actionType: 'delete',
+            entityType: 'payment',
+            entityName: jugadorName,
+            dataBefore: {'montoPagado': montoPagado},
+          ),
+        );
+      }
+
+      // ✅ OPTIMIZACIÓN: Recalcular stats después de eliminar pago
+      if (teamId != null) {
+        try {
+          await _statsService.rebuildTeamStats(teamId);
+          Logger.firebase('Stats recalculados después de eliminar pago', 'STATS');
+        } catch (e) {
+          Logger.warning('Error recalculando stats (no crítico): $e', 'STATS');
+        }
+      }
 
       Logger.transaction('Pago eliminado y multa revertida exitosamente');
     } catch (e) {
@@ -1434,7 +1601,7 @@ class FirestoreService {
     required String registradoPorNombre,
   }) async {
     try {
-      DocumentReference ref = await _firestore.collection('expenses').add({
+      final expenseData = {
         'teamId': teamId,
         'monto': monto,
         'concepto': concepto,
@@ -1442,7 +1609,27 @@ class FirestoreService {
         'fecha': FieldValue.serverTimestamp(),
         'registradoPor': registradoPor,
         'registradoPorNombre': registradoPorNombre,
-      });
+      };
+
+      DocumentReference ref = await _firestore.collection('expenses').add(expenseData);
+      
+      // Registrar acción en auditoría
+      await _auditService.logAction(
+        teamId: teamId,
+        userId: registradoPor,
+        userName: registradoPorNombre,
+        actionType: 'create',
+        entityType: 'expense',
+        entityId: ref.id,
+        entityName: concepto,
+        dataAfter: {'monto': monto, 'concepto': concepto},
+        description: AuditLogService.generateDescription(
+          actionType: 'create',
+          entityType: 'expense',
+          dataAfter: {'monto': monto, 'concepto': concepto},
+        ),
+      );
+
       Logger.team('Gasto registrado: $concepto - €$monto');
       return ref.id;
     } catch (e) {
@@ -1465,16 +1652,46 @@ class FirestoreService {
   // Actualizar gasto
   Future<void> updateExpense({
     required String expenseId,
+    required String teamId,
     required double monto,
     required String concepto,
     String? descripcion,
+    String? userId,
+    String? userName,
   }) async {
     try {
+      // Obtener datos anteriores para auditoría
+      final expenseDoc = await _firestore.collection('expenses').doc(expenseId).get();
+      final dataBefore = expenseDoc.data();
+
       await _firestore.collection('expenses').doc(expenseId).update({
         'monto': monto,
         'concepto': concepto,
         'descripcion': descripcion,
       });
+
+      // Registrar acción en auditoría
+      if (userId != null && userName != null && dataBefore != null) {
+        await _auditService.logAction(
+          teamId: teamId,
+          userId: userId,
+          userName: userName,
+          actionType: 'update',
+          entityType: 'expense',
+          entityId: expenseId,
+          entityName: concepto,
+          dataBefore: {'monto': dataBefore['monto'], 'concepto': dataBefore['concepto']},
+          dataAfter: {'monto': monto, 'concepto': concepto},
+          description: AuditLogService.generateDescription(
+            actionType: 'update',
+            entityType: 'expense',
+            entityName: concepto,
+            dataBefore: {'monto': dataBefore['monto']},
+            dataAfter: {'monto': monto},
+          ),
+        );
+      }
+
       Logger.team('Gasto actualizado: $expenseId - $concepto');
     } catch (e) {
       Logger.error('Error actualizando gasto', error: e, tag: 'EXPENSE');
@@ -1483,9 +1700,33 @@ class FirestoreService {
   }
 
   // Eliminar gasto
-  Future<void> deleteExpense(String expenseId) async {
+  Future<void> deleteExpense(String expenseId, {String? userId, String? userName, String? teamId}) async {
     try {
+      // Obtener datos del gasto antes de eliminarlo
+      final expenseDoc = await _firestore.collection('expenses').doc(expenseId).get();
+      final expenseData = expenseDoc.data();
+
       await _firestore.collection('expenses').doc(expenseId).delete();
+
+      // Registrar acción en auditoría
+      if (userId != null && userName != null && expenseData != null) {
+        await _auditService.logAction(
+          teamId: teamId ?? expenseData['teamId'] ?? '',
+          userId: userId,
+          userName: userName,
+          actionType: 'delete',
+          entityType: 'expense',
+          entityId: expenseId,
+          entityName: expenseData['concepto'],
+          dataBefore: {'monto': expenseData['monto'], 'concepto': expenseData['concepto']},
+          description: AuditLogService.generateDescription(
+            actionType: 'delete',
+            entityType: 'expense',
+            dataBefore: {'monto': expenseData['monto']},
+          ),
+        );
+      }
+
       Logger.team('Gasto eliminado: $expenseId');
     } catch (e) {
       Logger.error('Error eliminando gasto', error: e, tag: 'EXPENSE');

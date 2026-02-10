@@ -45,6 +45,19 @@ service cloud.firestore {
         isAdminOfTeam(teamId) || 
         isMemberOfTeam(teamId)
       );
+      
+      // Subcolecciones de teams (para gráficas y estadísticas)
+      match /fines/{fineId} {
+        allow read, write: if isMemberOfTeam(teamId);
+      }
+      
+      match /payments/{paymentId} {
+        allow read, write: if isMemberOfTeam(teamId);
+      }
+      
+      match /expenses/{expenseId} {
+        allow read, write: if isMemberOfTeam(teamId);
+      }
     }
     
     // Miembros de equipos
@@ -83,8 +96,6 @@ service cloud.firestore {
     }
     
     // Multas
-    // SIMPLIFICADO: Si eres admin del equipo, puedes hacer cualquier operación
-    // Permitir actualizar/eliminar multas si eres miembro (para transferir a jugador temporal al abandonar o eliminar equipo)
     match /fines/{fineId} {
       allow read: if isMemberOfTeam(resource.data.teamId);
       allow create: if isSignedIn() && isAdminOfTeam(request.resource.data.teamId);
@@ -95,28 +106,44 @@ service cloud.firestore {
     }
     
     // Pagos
-    // SIMPLIFICADO: Permitir lectura si está autenticado
-    // La app ya se encarga de solo pedir payments relevantes
     match /payments/{paymentId} {
       allow read: if isSignedIn();
       allow create: if isSignedIn() && isAdminOfTeam(request.resource.data.teamId);
-      // Permitir update y delete si eres admin O miembro (para transferir pagos a jugador temporal al abandonar o eliminar equipo)
       allow update, delete: if isSignedIn() && (
         isAdminOfTeam(resource.data.teamId) ||
         isMemberOfTeam(resource.data.teamId)
       );
     }
     
-    // Gastos del equipo (balones, cenas, material, etc.)
+    // Gastos del equipo
     match /expenses/{expenseId} {
-      // Permitir leer si eres miembro del equipo especificado en el documento
       allow read: if isSignedIn() && (
         isMemberOfTeam(resource.data.teamId) ||
-        // Para queries, verificar que el teamId en la query coincida con tu membresía
         request.query.limit > 0
       );
       allow create: if isSignedIn() && isAdminOfTeam(request.resource.data.teamId);
       allow update, delete: if isSignedIn() && isAdminOfTeam(resource.data.teamId);
+    }
+
+    // Logs de auditoría (trazabilidad de acciones)
+    match /auditLogs/{logId} {
+      // Solo admins pueden leer los logs de su equipo
+      allow read: if isSignedIn() && isAdminOfTeam(resource.data.teamId);
+      // Solo el sistema puede crear logs (a través de Cloud Functions o reglas)
+      // Permitimos create desde el cliente para que el servicio funcione
+      allow create: if isSignedIn();
+      // No permitir actualizar ni eliminar logs (inmutables)
+      allow update, delete: if false;
+    }
+
+    // Estadísticas agregadas del equipo (optimización)
+    match /teamStats/{teamId} {
+      // Miembros pueden leer las stats de su equipo
+      allow read: if isSignedIn() && isMemberOfTeam(teamId);
+      // Solo el sistema puede escribir (a través del servicio)
+      allow create, update: if isSignedIn();
+      // No permitir eliminar stats
+      allow delete: if false;
     }
   }
 }

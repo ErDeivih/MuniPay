@@ -5,7 +5,6 @@ class UserProfile {
   final String nombre;
   final String apellido;
   final String email;
-  final String? usuario;
   final String? photoURL; // Foto de perfil (Google u otra)
   final DateTime createdAt;
 
@@ -14,7 +13,6 @@ class UserProfile {
     required this.nombre,
     required this.apellido,
     required this.email,
-    this.usuario,
     this.photoURL,
     required this.createdAt,
   });
@@ -26,7 +24,6 @@ class UserProfile {
       nombre: data['nombre'] ?? '',
       apellido: data['apellido'] ?? '',
       email: data['email'] ?? '',
-      usuario: data['usuario'],
       photoURL: data['photoURL'],
       createdAt: (data['createdAt'] as Timestamp?)?.toDate() ?? DateTime.now(),
     );
@@ -37,7 +34,6 @@ class UserProfile {
       'nombre': nombre,
       'apellido': apellido,
       'email': email,
-      'usuario': usuario,
       'photoURL': photoURL,
       'createdAt': Timestamp.fromDate(createdAt),
     };
@@ -54,6 +50,7 @@ class Team {
   final String? invitationCode;
   final bool invitationActive;
   final bool acceptingMembers; // Nueva propiedad: permite cerrar equipo
+  final bool jugadoresVerGraficas; // Permite que jugadores vean gráficas
   final String? photoUrl; // URL de la foto del equipo en Firebase Storage
   final String? photoPath; // Path en Storage para eliminar
 
@@ -65,6 +62,7 @@ class Team {
     this.invitationCode,
     this.invitationActive = true,
     this.acceptingMembers = true, // Por defecto acepta miembros
+    this.jugadoresVerGraficas = false, // Por defecto solo admins
     this.photoUrl,
     this.photoPath,
   });
@@ -79,6 +77,7 @@ class Team {
       invitationCode: data['invitationCode'],
       invitationActive: data['invitationActive'] ?? true,
       acceptingMembers: data['acceptingMembers'] ?? true,
+      jugadoresVerGraficas: data['jugadoresVerGraficas'] ?? false,
       photoUrl: data['photoUrl'],
       photoPath: data['photoPath'],
     );
@@ -92,6 +91,7 @@ class Team {
       'invitationCode': invitationCode,
       'invitationActive': invitationActive,
       'acceptingMembers': acceptingMembers,
+      'jugadoresVerGraficas': jugadoresVerGraficas,
       'photoUrl': photoUrl,
       'photoPath': photoPath,
     };
@@ -469,5 +469,114 @@ class TeamExpense {
       'registradoPor': registradoPor,
       'registradoPorNombre': registradoPorNombre,
     };
+  }
+}
+
+// Modelo para registros de auditoría (logs de acciones de admins)
+class AuditLog {
+  final String id;
+  final String teamId;
+  final String userId; // ID del usuario que realizó la acción
+  final String userName; // Nombre completo del usuario
+  final String actionType; // 'create', 'update', 'delete'
+  final String entityType; // 'fine', 'payment', 'expense', 'team', 'member'
+  final String entityId; // ID de la entidad afectada
+  final String? entityName; // Nombre descriptivo (ej: nombre del jugador)
+  final Map<String, dynamic>? dataBefore; // Datos antes del cambio
+  final Map<String, dynamic>? dataAfter; // Datos después del cambio
+  final String? description; // Descripción legible de la acción
+  final DateTime timestamp;
+
+  AuditLog({
+    required this.id,
+    required this.teamId,
+    required this.userId,
+    required this.userName,
+    required this.actionType,
+    required this.entityType,
+    required this.entityId,
+    this.entityName,
+    this.dataBefore,
+    this.dataAfter,
+    this.description,
+    required this.timestamp,
+  });
+
+  factory AuditLog.fromFirestore(DocumentSnapshot doc) {
+    Map<String, dynamic> data = doc.data() as Map<String, dynamic>;
+    return AuditLog(
+      id: doc.id,
+      teamId: data['teamId'] ?? '',
+      userId: data['userId'] ?? '',
+      userName: data['userName'] ?? '',
+      actionType: data['actionType'] ?? '',
+      entityType: data['entityType'] ?? '',
+      entityId: data['entityId'] ?? '',
+      entityName: data['entityName'],
+      dataBefore: data['dataBefore'] as Map<String, dynamic>?,
+      dataAfter: data['dataAfter'] as Map<String, dynamic>?,
+      description: data['description'],
+      timestamp: (data['timestamp'] as Timestamp?)?.toDate() ?? DateTime.now(),
+    );
+  }
+
+  Map<String, dynamic> toFirestore() {
+    return {
+      'teamId': teamId,
+      'userId': userId,
+      'userName': userName,
+      'actionType': actionType,
+      'entityType': entityType,
+      'entityId': entityId,
+      'entityName': entityName,
+      'dataBefore': dataBefore,
+      'dataAfter': dataAfter,
+      'description': description,
+      'timestamp': Timestamp.fromDate(timestamp),
+    };
+  }
+
+  // Helpers para mostrar información legible
+  String get actionIcon {
+    switch (actionType) {
+      case 'create':
+        return '➕';
+      case 'update':
+        return '✏️';
+      case 'delete':
+        return '🗑️';
+      default:
+        return '📝';
+    }
+  }
+
+  String get actionLabel {
+    switch (actionType) {
+      case 'create':
+        return 'Creó';
+      case 'update':
+        return 'Editó';
+      case 'delete':
+        return 'Eliminó';
+      default:
+        return 'Modificó';
+    }
+  }
+
+  String get entityLabel {
+    switch (entityType) {
+      case 'fine':
+        return 'multa';
+      case 'payment':
+        return 'pago';
+      case 'expense':
+        return 'gasto';
+      case 'team':
+        return 'equipo';
+      case 'member':
+        return 'miembro';
+      default:
+        return entityType;
+    }
   }
 }
