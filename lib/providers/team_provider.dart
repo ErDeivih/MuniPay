@@ -55,6 +55,13 @@ class TeamProvider with ChangeNotifier {
       Logger.team('Cargando rol para usuario $userId');
       _userRole = await _firestoreService.getUserRole(_currentTeam!.id, userId);
       Logger.team('Rol cargado: $_userRole');
+      if (_userRole == 'admin') {
+        // Equipos anteriores a la colección 'invites': registra su código actual
+        await _firestoreService.ensureInvitationLookup(
+          _currentTeam!.id,
+          _currentTeam!.invitationCode,
+        );
+      }
       if (notify) {
         notifyListeners();
       }

@@ -2,11 +2,13 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:uuid/uuid.dart';
 import 'dart:math';
 import '../models/models.dart';
+import '../utils/constants.dart';
 import '../utils/logger.dart';
 
 class FirestoreService {
   final FirebaseFirestore _firestore = FirebaseFirestore.instance;
-  final Random _random = Random();
+  // Los codigos de invitacion protegen el acceso a un equipo: aleatorio criptografico.
+  final Random _random = Random.secure();
 
   // Getter público para acceder a Firestore desde las pantallas
 
@@ -42,11 +44,12 @@ class FirestoreService {
       Logger.debug('Parámetros validados, creando equipo...', 'TEAM');
 
       // Crear el equipo
+      final invitationCode = _generateInvitationCode();
       DocumentReference teamRef = await _firestore.collection('teams').add({
         'nombre': nombre,
         'creadoPor': userId,
         'createdAt': FieldValue.serverTimestamp(),
-        'invitationCode': _generateInvitationCode(),
+        'invitationCode': invitationCode,
         'invitationActive': true,
       });
 
@@ -74,6 +77,11 @@ class FirestoreService {
         'userName': userName,
         'userEmail': userEmail,
         'userPhotoURL': userPhotoURL,
+      });
+
+      // Registrar el codigo de invitacion para poder resolverlo al unirse
+      await _firestore.collection('invites').doc(invitationCode).set({
+        'teamId': teamRef.id,
       });
 
       Logger.team('TeamMember creado exitosamente');
@@ -114,26 +122,17 @@ class FirestoreService {
     required String userEmail,
   }) async {
     try {
-      // Buscar equipo con el código
-      QuerySnapshot teamQuery = await _firestore
-          .collection('teams')
-          .where('invitationCode', isEqualTo: code)
-          .where('invitationActive', isEqualTo: true)
-          .limit(1)
-          .get();
-
-      if (teamQuery.docs.isEmpty) {
+      // Resolver el código de invitación. La colección 'invites' solo permite
+      // leer un código conocido (no listar), así que no se pueden enumerar equipos.
+      if (!RegExp(r'^[A-Z0-9]{6,8}$').hasMatch(code)) {
+        throw Exception('Código de invitación inválido o inactivo');
+      }
+      final inviteDoc = await _firestore.collection('invites').doc(code).get();
+      if (!inviteDoc.exists) {
         throw Exception('Código de invitación inválido o inactivo');
       }
 
-      String teamId = teamQuery.docs.first.id;
-      final teamData = teamQuery.docs.first.data() as Map<String, dynamic>;
-      
-      // Verificar si el equipo está aceptando nuevos miembros
-      final acceptingMembers = teamData['acceptingMembers'] ?? true;
-      if (!acceptingMembers) {
-        throw Exception('Este equipo no está aceptando nuevos miembros');
-      }
+      final teamId = inviteDoc.data()!['teamId'] as String;
 
       // Verificar si ya es miembro
       QuerySnapshot memberQuery = await _firestore
@@ -158,17 +157,27 @@ class FirestoreService {
         Logger.warning('No se pudo obtener foto del usuario', 'TEAM');
       }
 
-      // Añadir como jugador con ID predictible
-      await _firestore.collection('teamMembers').doc('${teamId}_$userId').set({
-        'teamId': teamId,
-        'userId': userId,
-        'rol': 'jugador',
-        'estado': 'activo',
-        'joinedAt': FieldValue.serverTimestamp(),
-        'userName': userName,
-        'userEmail': userEmail,
-        'userPhotoURL': userPhotoURL,
-      });
+      // Añadir como jugador con ID predictible. Las reglas comprueban el código
+      // y que el equipo acepte miembros.
+      try {
+        await _firestore.collection('teamMembers').doc('${teamId}_$userId').set({
+          'teamId': teamId,
+          'userId': userId,
+          'rol': 'jugador',
+          'estado': 'activo',
+          'joinedAt': FieldValue.serverTimestamp(),
+          'userName': userName,
+          'userEmail': userEmail,
+          'userPhotoURL': userPhotoURL,
+          'inviteCode': code,
+        });
+      } on FirebaseException catch (e) {
+        if (e.code == 'permission-denied') {
+          throw Exception(
+              'No se pudo unir: el código ya no es válido o el equipo no acepta nuevos miembros');
+        }
+        rethrow;
+      }
 
       Logger.team('✅ Usuario añadido al equipo como jugador');
     } catch (e) {
@@ -217,13 +226,40 @@ class FirestoreService {
   Future<String> generateNewInvitationCode(String teamId) async {
     try {
       String newCode = _generateInvitationCode();
-      await _firestore.collection('teams').doc(teamId).update({
+      final teamRef = _firestore.collection('teams').doc(teamId);
+      final oldCode = (await teamRef.get()).data()?['invitationCode'] as String?;
+
+      // Equipo + código nuevo + código viejo en un solo lote: el código anterior deja de valer
+      final batch = _firestore.batch();
+      batch.update(teamRef, {
         'invitationCode': newCode,
         'invitationActive': true,
       });
+      batch.set(_firestore.collection('invites').doc(newCode), {'teamId': teamId});
+      if (oldCode != null && oldCode.isNotEmpty) {
+        batch.delete(_firestore.collection('invites').doc(oldCode));
+      }
+      await batch.commit();
       return newCode;
     } catch (e) {
       rethrow;
+    }
+  }
+
+  // Equipos creados antes de que existiera la colección 'invites': el admin
+  // registra su código actual para que se pueda seguir usando para unirse.
+  Future<void> ensureInvitationLookup(String teamId, String? code) async {
+    if (code == null || code.isEmpty) return;
+    try {
+      final inviteRef = _firestore.collection('invites').doc(code);
+      final inviteDoc = await inviteRef.get();
+      if (!inviteDoc.exists) {
+        await inviteRef.set({'teamId': teamId});
+        Logger.team('Código de invitación registrado para el equipo $teamId');
+      }
+    } catch (e) {
+      // No es crítico: sin esto solo falla unirse con ese código
+      Logger.warning('No se pudo registrar el código de invitación: $e', 'TEAM');
     }
   }
 
@@ -737,11 +773,17 @@ class FirestoreService {
       batch.delete(doc.reference);
     }
 
+    // Código de invitación y documento del equipo en el mismo lote: las reglas
+    // evalúan el lote con el estado previo, así que el admin aún cuenta como admin.
+    final teamRef = _firestore.collection('teams').doc(teamId);
+    final inviteCode = (await teamRef.get()).data()?['invitationCode'] as String?;
+    if (inviteCode != null && inviteCode.isNotEmpty) {
+      batch.delete(_firestore.collection('invites').doc(inviteCode));
+    }
+    batch.delete(teamRef);
+
     // Ejecutar todas las eliminaciones
     await batch.commit();
-
-    // Eliminar el equipo
-    await _firestore.collection('teams').doc(teamId).delete();
 
     Logger.team('Equipo eliminado: ${teamMembers.docs.length} miembros, ${sanctions.docs.length} sanciones, ${tempPlayers.docs.length} jugadores temp, ${fines.docs.length} multas, ${payments.docs.length} pagos, ${expenses.docs.length} gastos');
   }
@@ -983,13 +1025,14 @@ class FirestoreService {
   }
 
   // Eliminar multa (debe eliminar también sus pagos)
-  Future<void> deleteFine(String fineId) async {
+  Future<void> deleteFine(String fineId, String teamId) async {
     try {
       Logger.debug('Eliminando multa $fineId', 'FIRESTORE');
 
       // 1. Eliminar todos los pagos asociados a esta multa
       final paymentsSnapshot = await _firestore
           .collection('payments')
+          .where('teamId', isEqualTo: teamId)
           .where('fineId', isEqualTo: fineId)
           .get();
 
@@ -1244,17 +1287,22 @@ class FirestoreService {
   }
 
   // Obtener pagos de una multa específica
-  Stream<List<Payment>> getFinePayments(String fineId) {
+  // (El filtro por teamId es necesario para que las reglas permitan la consulta;
+  // el orden por fecha se hace en cliente para no exigir un índice compuesto.)
+  Stream<List<Payment>> getFinePayments(String fineId, String teamId) {
     Logger.debug('getFinePayments iniciado para fineId: $fineId', 'TRANSACTION');
     
     return _firestore
         .collection('payments')
+        .where('teamId', isEqualTo: teamId)
         .where('fineId', isEqualTo: fineId)
-        .orderBy('fechaPago', descending: true)
         .snapshots()
         .map((snapshot) {
           Logger.debug('${snapshot.docs.length} pagos encontrados', 'TRANSACTION');
-          return snapshot.docs.map((doc) => Payment.fromFirestore(doc)).toList();
+          final payments =
+              snapshot.docs.map((doc) => Payment.fromFirestore(doc)).toList();
+          payments.sort((a, b) => b.fechaPago.compareTo(a.fechaPago));
+          return payments;
         })
         .handleError((error) {
           Logger.error('Error obteniendo pagos de multa', error: error, tag: 'TRANSACTION');
@@ -1409,7 +1457,7 @@ class FirestoreService {
   String _generateInvitationCode() {
     const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
     String code = '';
-    for (int i = 0; i < 6; i++) {
+    for (int i = 0; i < AppConstants.invitationCodeLength; i++) {
       code += chars[_random.nextInt(chars.length)];
     }
     return code;

@@ -132,12 +132,12 @@ class Validators {
       return 'El código de invitación es requerido';
     }
     
-    // Códigos de invitación son 6 caracteres alfanuméricos
-    if (value.trim().length != 6) {
-      return 'El código debe tener 6 caracteres';
+    // Códigos de invitación: 8 caracteres alfanuméricos (6 en equipos antiguos)
+    if (value.trim().length < 6 || value.trim().length > 8) {
+      return 'El código debe tener entre 6 y 8 caracteres';
     }
     
-    final codeRegex = RegExp(r'^[A-Z0-9]{6}$');
+    final codeRegex = RegExp(r'^[A-Z0-9]{6,8}$');
     if (!codeRegex.hasMatch(value.trim().toUpperCase())) {
       return 'Código inválido (solo letras y números)';
     }

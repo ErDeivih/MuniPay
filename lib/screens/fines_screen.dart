@@ -390,7 +390,7 @@ class _FinesScreenState extends State<FinesScreen> {
 
     if (shouldDelete == true && context.mounted) {
       try {
-        await _firestoreService.deleteFine(fine.id);
+        await _firestoreService.deleteFine(fine.id, fine.teamId);
 
         if (context.mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
@@ -606,7 +606,7 @@ class FineDetailScreen extends StatelessWidget {
                 ),
                 const SizedBox(height: 8),
                 StreamBuilder<List<Payment>>(
-                  stream: _firestoreService.getFinePayments(fineId),
+                  stream: _firestoreService.getFinePayments(fineId, fine.teamId),
                   builder: (context, snapshot) {
                     if (snapshot.connectionState == ConnectionState.waiting) {
                       return const LoadingWidget();
