@@ -272,7 +272,6 @@ class _PaymentsScreenState extends State<PaymentsScreen> {
             return StreamBuilder<List<TempPlayer>>(
               stream: _firestoreService.getTempPlayers(teamProvider.currentTeam!.id),
               builder: (context, tempSnapshot) {
-                final tempPlayers = tempSnapshot.data ?? [];
                 
                 return SizedBox(
                   width: double.maxFinite,
@@ -333,9 +332,9 @@ class _PaymentsScreenState extends State<PaymentsScreen> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(
+            const Text(
               '¿Estás seguro de eliminar este pago?',
-              style: const TextStyle(fontWeight: FontWeight.bold),
+              style: TextStyle(fontWeight: FontWeight.bold),
             ),
             const SizedBox(height: 16),
               Container(
@@ -443,7 +442,6 @@ class _RegisterPaymentScreenState extends State<RegisterPaymentScreen> {
   @override
   Widget build(BuildContext context) {
     final teamProvider = Provider.of<TeamProvider>(context);
-    final authProvider = Provider.of<AuthProvider>(context); // Keep this, it is used for registradoPor
 
 
     return Scaffold(
@@ -505,7 +503,8 @@ class _RegisterPaymentScreenState extends State<RegisterPaymentScreen> {
                       }
                       
                       return DropdownButtonFormField<String>(
-                        value: currentValue,
+                        key: ValueKey(currentValue),
+                        initialValue: currentValue,
                         decoration: const InputDecoration(
                           border: OutlineInputBorder(),
                           hintText: 'Selecciona un jugador',
@@ -592,7 +591,8 @@ class _RegisterPaymentScreenState extends State<RegisterPaymentScreen> {
                 ),
                 const SizedBox(height: 8),
                 DropdownButtonFormField<String>(
-                  value: _selectedFineId,
+                  key: ValueKey(_selectedFineId),
+                  initialValue: _selectedFineId,
                   decoration: const InputDecoration(
                     border: OutlineInputBorder(),
                     hintText: 'Selecciona una multa',

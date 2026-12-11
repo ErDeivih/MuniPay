@@ -619,6 +619,7 @@ class _TempPlayersTab extends StatelessWidget {
     ).then((selectedMember) async {
       if (selectedMember != null) {
         Logger.debug('Miembro seleccionado, mostrando confirmación', 'UI');
+        if (!context.mounted) return;
         await _confirmAndLinkPlayer(context, player, selectedMember);
       } else {
         Logger.debug('Selección cancelada', 'UI');

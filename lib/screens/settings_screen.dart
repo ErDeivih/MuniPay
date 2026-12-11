@@ -297,7 +297,7 @@ class SettingsScreen extends StatelessWidget {
                   
                   // Recargar miembros del equipo para reflejar el cambio
                   if (teamProvider.currentTeam != null) {
-                    teamProvider.notifyListeners();
+                    teamProvider.refresh();
                   }
                 }
               } catch (e) {
@@ -1269,7 +1269,8 @@ class _TeamPhotoSectionState extends State<_TeamPhotoSection> {
       if (mounted) {
         // Esperar un momento para asegurar que Firestore se actualice
         await Future.delayed(const Duration(milliseconds: 500));
-        
+        if (!mounted) return;
+
         // Recargar equipo para obtener nueva foto
         final teamProvider = Provider.of<TeamProvider>(context, listen: false);
         final firestoreService = FirestoreService();
@@ -1285,6 +1286,7 @@ class _TeamPhotoSectionState extends State<_TeamPhotoSection> {
           setState(() {});
         }
 
+        if (!mounted) return;
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
             content: Text('✅ Foto actualizada correctamente'),
@@ -1350,6 +1352,7 @@ class _TeamPhotoSectionState extends State<_TeamPhotoSection> {
           teamProvider.setCurrentTeam(updatedTeam);
         }
 
+        if (!mounted) return;
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
             content: Text('✅ Foto eliminada correctamente'),
@@ -1399,7 +1402,7 @@ class _TeamPhotoSectionState extends State<_TeamPhotoSection> {
                 if (_isUploading)
                   Positioned.fill(
                     child: Container(
-                      decoration: BoxDecoration(
+                      decoration: const BoxDecoration(
                         color: Colors.black54,
                         shape: BoxShape.circle,
                       ),

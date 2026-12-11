@@ -761,7 +761,8 @@ class _NewFineScreenState extends State<NewFineScreen> {
                       }
                       
                       return DropdownButtonFormField<String>(
-                        value: currentValue,
+                        key: ValueKey(currentValue),
+                        initialValue: currentValue,
                         decoration: const InputDecoration(
                           border: OutlineInputBorder(),
                           hintText: 'Selecciona un jugador',
@@ -831,7 +832,8 @@ class _NewFineScreenState extends State<NewFineScreen> {
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
                       DropdownButtonFormField<String>(
-                        value: _selectedSancionId,
+                        key: ValueKey(_selectedSancionId),
+                        initialValue: _selectedSancionId,
                         decoration: const InputDecoration(
                           border: OutlineInputBorder(),
                           hintText: 'Multa manual o selecciona sanción',

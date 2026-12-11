@@ -60,7 +60,7 @@ class TeamPhotoAvatar extends StatelessWidget {
       // Sin foto: mostrar icono por defecto
       return CircleAvatar(
         radius: radius,
-        backgroundColor: Theme.of(context).primaryColor.withOpacity(0.1),
+        backgroundColor: Theme.of(context).primaryColor.withValues(alpha: 0.1),
         child: Icon(
           defaultIcon,
           size: radius,
@@ -97,7 +97,7 @@ class TeamPhotoEditable extends StatelessWidget {
               shape: BoxShape.circle,
               color: Colors.grey[200],
               border: Border.all(
-                color: Theme.of(context).primaryColor.withOpacity(0.3),
+                color: Theme.of(context).primaryColor.withValues(alpha: 0.3),
                 width: 3,
               ),
             ),
@@ -128,7 +128,7 @@ class TeamPhotoEditable extends StatelessWidget {
                         : CachedNetworkImage(
                             imageUrl: photoUrl!,
                             fit: BoxFit.cover,
-                            placeholder: (context, url) => Center(
+                            placeholder: (context, url) => const Center(
                               child: CircularProgressIndicator(
                                 strokeWidth: 3,
                               ),

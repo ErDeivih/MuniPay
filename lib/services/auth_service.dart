@@ -77,16 +77,6 @@ class AuthService {
 
   // ========== ACCOUNT LINKING ==========
 
-  /// Obtener métodos de autenticación para un email
-  Future<List<String>> getSignInMethodsForEmail(String email) async {
-    try {
-      return await _auth.fetchSignInMethodsForEmail(email);
-    } catch (e) {
-      Logger.error('Error obteniendo métodos de login', error: e, tag: 'AUTH');
-      rethrow;
-    }
-  }
-
   /// Vincular Email/Password a cuenta actual
   Future<void> linkEmailPassword(String email, String password) async {
     try {
@@ -289,7 +279,7 @@ class AuthService {
       Logger.auth('🔄 Token refrescado');
     } else {
       // Actualizar foto de Google en cada login (por si cambió)
-      final data = userDoc.data() as Map<String, dynamic>?;
+      final data = userDoc.data();
       final currentPhotoURL = data?['photoURL'];
       final newPhotoURL = userCredential.user?.photoURL;
       

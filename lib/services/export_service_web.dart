@@ -1,18 +1,20 @@
-// ignore: avoid_web_libraries_in_flutter
-import 'dart:html' as html;
 import 'dart:convert';
+import 'dart:js_interop';
+import 'package:web/web.dart' as web;
 
 /// Descarga un archivo CSV en el navegador web
 Future<void> downloadCSV(String csv, String filename) async {
   final bytes = utf8.encode(csv);
-  final blob = html.Blob([bytes], 'text/csv');
-  final url = html.Url.createObjectUrlFromBlob(blob);
-  final anchor = html.AnchorElement(href: url)
-    ..setAttribute('download', filename)
+  final blobParts = <JSAny>[bytes.toJS].toJS;
+  final blob = web.Blob(blobParts, web.BlobPropertyBag(type: 'text/csv'));
+  final url = web.URL.createObjectURL(blob);
+  final anchor = web.document.createElement('a') as web.HTMLAnchorElement
+    ..href = url
+    ..download = filename
     ..style.display = 'none';
-  
-  html.document.body?.append(anchor);
+
+  web.document.body?.append(anchor);
   anchor.click();
   anchor.remove();
-  html.Url.revokeObjectUrl(url);
+  web.URL.revokeObjectURL(url);
 }

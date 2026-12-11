@@ -187,6 +187,11 @@ class TeamProvider with ChangeNotifier {
     }
   }
 
+  /// Notifica a los oyentes (p. ej. tras crear o editar gastos desde una pantalla).
+  void refresh() {
+    notifyListeners();
+  }
+
   void clearTeam() {
     _currentTeam = null;
     _userRole = null;

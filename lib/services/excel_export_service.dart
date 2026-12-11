@@ -300,9 +300,11 @@ class ExcelExportService {
     
     // Datos
     for (var payment in sortedPayments) {
-      String jugador = payment.jugadorId != null
-          ? (memberNames[payment.jugadorId] ?? 'Desconocido')
-          : (tempNames[payment.jugadorId] ?? 'Desconocido');
+      // jugadorId es el uid si es miembro, el id del temporal si lo es,
+      // o '' si el jugador se fue (queda su nombre desnormalizado).
+      String jugador = memberNames[payment.jugadorId] ??
+          tempNames[payment.jugadorId] ??
+          (payment.jugadorName.isNotEmpty ? payment.jugadorName : 'Desconocido');
       
       String registradoPor = memberNames[payment.registradoPor] ?? 'Desconocido';
       

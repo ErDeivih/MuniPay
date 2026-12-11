@@ -1,5 +1,4 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:uuid/uuid.dart';
 import 'dart:math';
 import '../models/models.dart';
 import '../utils/constants.dart';
@@ -486,7 +485,7 @@ class FirestoreService {
         Logger.debug('Transfiriendo ${finesSnapshot.docs.length} multas', 'TEAM');
         final finesBatch = _firestore.batch();
         for (var doc in finesSnapshot.docs) {
-          final fineData = doc.data() as Map<String, dynamic>;
+          final fineData = doc.data();
           final currentName = fineData['jugadorName'] ?? '';
           
           Logger.debug('Multa ${doc.id}: $currentName → $userName', 'TEAM');
@@ -508,7 +507,7 @@ class FirestoreService {
         Logger.debug('Transfiriendo ${paymentsSnapshot.docs.length} pagos', 'TEAM');
         final paymentsBatch = _firestore.batch();
         for (var doc in paymentsSnapshot.docs) {
-          final paymentData = doc.data() as Map<String, dynamic>;
+          final paymentData = doc.data();
           final currentName = paymentData['jugadorName'] ?? '';
           
           Logger.debug('Pago ${doc.id}: $currentName → $userName', 'TEAM');
@@ -824,81 +823,6 @@ class FirestoreService {
         .snapshots()
         .map((snapshot) =>
             snapshot.docs.map((doc) => TempPlayer.fromFirestore(doc)).toList());
-  }
-
-  // Reasignar multas de jugador temporal cuando el jugador real vuelve
-  Future<void> _reassignFinesFromTempPlayer({
-    required String teamId,
-    required String userId,
-    required String userName,
-  }) async {
-    try {
-      Logger.team('Buscando jugador temporal para reasignar multas');
-      
-      // Buscar jugador temporal con el mismo nombre en el equipo
-      final tempPlayerQuery = await _firestore
-          .collection('tempPlayers')
-          .where('teamId', isEqualTo: teamId)
-          .get();
-
-      TempPlayer? matchingTempPlayer;
-      String? tempPlayerId;
-
-      // Buscar coincidencia por nombre (comparar nombre completo o partes)
-      for (var doc in tempPlayerQuery.docs) {
-        final tempPlayer = TempPlayer.fromFirestore(doc);
-        final tempFullName = '${tempPlayer.nombre} ${tempPlayer.apellido}'.trim();
-        
-        // Comparar ignorando mayúsculas/minúsculas
-        if (tempFullName.toLowerCase() == userName.toLowerCase()) {
-          matchingTempPlayer = tempPlayer;
-          tempPlayerId = doc.id;
-          break;
-        }
-      }
-
-      if (matchingTempPlayer == null || tempPlayerId == null) {
-        Logger.debug('No se encontró jugador temporal con nombre: $userName', 'TEAM');
-        return;
-      }
-
-      Logger.team('Jugador temporal encontrado: $tempPlayerId');
-
-      // Obtener todas las multas del jugador temporal
-      final finesQuery = await _firestore
-          .collection('fines')
-          .where('teamId', isEqualTo: teamId)
-          .where('tempPlayerId', isEqualTo: tempPlayerId)
-          .get();
-
-      if (finesQuery.docs.isEmpty) {
-        Logger.debug('El jugador temporal no tiene multas', 'TEAM');
-        // Eliminar jugador temporal vacío
-        await _firestore.collection('tempPlayers').doc(tempPlayerId).delete();
-        return;
-      }
-
-      Logger.team('Reasignando ${finesQuery.docs.length} multas al jugador real');
-
-      // Reasignar todas las multas al jugador real
-      final batch = _firestore.batch();
-      for (var doc in finesQuery.docs) {
-        batch.update(doc.reference, {
-          'jugadorId': userId,
-          'jugadorName': userName,
-          'tempPlayerId': FieldValue.delete(),
-        });
-      }
-      await batch.commit();
-
-      // Eliminar el jugador temporal
-      await _firestore.collection('tempPlayers').doc(tempPlayerId).delete();
-
-      Logger.team('✅ ${finesQuery.docs.length} multas reasignadas y jugador temporal eliminado');
-    } catch (e) {
-      Logger.error('Error reasignando multas de jugador temporal', error: e, tag: 'TEAM');
-      // No lanzar error, es opcional
-    }
   }
 
   // Eliminar jugador temporal
