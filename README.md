@@ -2,48 +2,109 @@
 
 Multas, pagos y gastos de tu equipo deportivo, en un solo sitio. Los jugadores ven lo que deben; los administradores del equipo registran multas, pagos y gastos y exportan todo a Excel.
 
-**→ Abrir la aplicación web: <https://multas-c2fed.web.app>**
+**MuniPay no tiene servidor central.** Cada equipo usa su propia copia, conectada a su propio proyecto de Firebase gratuito (plan Spark de Google). Esta app no trae ningún proyecto «de fábrica»: la descargas, la conectas a tu Firebase en el primer arranque y tus datos quedan solo en tu proyecto, no en el de ningún tercero.
 
 ---
 
-## Para quien usa MuniPay
+## Tu propio MuniPay en unos 15 minutos
 
-### Instalar
+Necesitas: una cuenta de Google, un ordenador (Windows, macOS o Linux) para dos pasos de configuración, y el móvil. No necesitas saber programar.
 
-**En el móvil o el ordenador (recomendado, sin descargar nada)**
+### Paso 1. Crea tu proyecto de Firebase (gratis)
 
-1. Abre <https://multas-c2fed.web.app> en el navegador.
-2. Instálala como una app:
-   - **Android (Chrome):** menú ⋮ → *Instalar aplicación* (o *Añadir a pantalla de inicio*).
-   - **iPhone/iPad (Safari):** botón *Compartir* → *Añadir a pantalla de inicio*.
-   - **Ordenador (Chrome o Edge):** icono de instalar en la barra de direcciones.
-3. Se abrirá a pantalla completa, como cualquier otra app. Se actualiza sola al abrirla con conexión.
+1. Entra en [console.firebase.google.com](https://console.firebase.google.com) y pulsa **«Crear un proyecto»**.
+2. Ponle un nombre, por ejemplo `multas-de-mi-equipo`. Google te propondrá un **ID de proyecto** (algo como `multas-de-mi-equipo-12345`): apúntalo, lo necesitarás en el Paso 3.
+3. Cuando pregunte por Google Analytics, puedes decir que no.
+4. Ya dentro de tu proyecto:
+   - **Firestore:** menú «Compilación → Firestore Database» → «Crear base de datos» → modo **producción** → elige una región europea si te la ofrece.
+   - **Inicio de sesión:** «Compilación → Authentication» → «Empezar» → pestaña «Método de inicio de sesión» → activa **«Correo electrónico/contraseña»**.
+   - **Fotos de equipo (opcional):** «Compilación → Cloud Storage» → «Empezar». Si tu plan no lo muestra, la app funciona igual sin fotos.
 
-**APK para Android**
+### Paso 2. Registra tu app y copia su configuración
 
-1. Descarga el `.apk` de la [última versión publicada](https://github.com/ErDeivih/MuniPay/releases/latest) (descarga el archivo `.apk` directamente, no hace falta descomprimir nada).
-2. Ábrelo desde el móvil. Android te pedirá permiso para instalar desde ese navegador o gestor de archivos («fuentes desconocidas»); concédelo solo para esta instalación.
-3. Requiere Android 7.0 o superior.
-4. Si ya tenías instalada una versión anterior y Android dice que no se puede actualizar, desinstálala primero e instala la nueva (ocurre si la versión nueva está firmada por otra clave o tiene otro identificador de paquete; tus datos están en la nube, no en el móvil, así que no se pierden).
+1. En la pantalla general del proyecto, pulsa el icono **Web** (`</>`).
+2. Registra una app con el nombre `MuniPay` (no marques nada más).
+3. Firebase te mostrará un bloque `firebaseConfig = { ... }` con claves como `apiKey`, `authDomain`, `projectId` y `appId`. **Esas son las que pegarás en la app** (Paso 5).
 
-La versión para iPhone es la web instalada desde Safari (no hay app nativa de iOS).
+> Si además vas a usar el APK en Android y quieres «Continuar con Google», registra también una app **Android** con el nombre de paquete **`com.multas.app`** y descarga su `google-services.json`: la app lo importa directamente. Para entrar con correo basta la configuración web del paso anterior.
 
-### Qué puedes hacer
+### Paso 3. Despliega las reglas de seguridad con el script (1 comando)
 
-1. **Crea una cuenta** con correo y contraseña (mínimo 6 caracteres) o con Google. Tendrás que verificar el correo antes de entrar.
-2. **Crea un equipo** (serás su administrador) **o únete a uno** con el código de invitación que te dé tu administrador (8 caracteres; los equipos antiguos tienen 6).
+Las reglas son lo que impide que un equipo vea los datos de otro. Están en este repositorio ya escritas; el script las sube a tu proyecto.
+
+1. Instala [Node.js](https://nodejs.org) (versión LTS; siguiente, siguiente, instalar).
+2. Descarga este repositorio: en GitHub, botón verde **Code → Download ZIP**, y descomprímelo.
+3. Abre una terminal en la carpeta descomprimida:
+   - **Windows:** PowerShell.
+   - **macOS/Linux:** Terminal.
+4. Instala la herramienta de Firebase e inicia sesión una sola vez:
+
+   ```bash
+   npm install -g firebase-tools
+   firebase login
+   ```
+
+5. Ejecuta el script de despliegue con el ID de tu proyecto:
+
+   ```powershell
+   # Windows
+   powershell -ExecutionPolicy Bypass -File .\scripts\deploy-firebase.ps1 -ProjectId TU-ID-DE-PROYECTO
+   ```
+
+   ```bash
+   # macOS / Linux
+   ./scripts/deploy-firebase.sh --project TU-ID-DE-PROYECTO
+   ```
+
+   El script despliega reglas e índices y te imprime los enlaces de la consola para los dos ajustes manuales que Firebase no permite por comando (el siguiente paso).
+
+### Paso 4. Dos ajustes manuales en la consola (2 minutos)
+
+1. **Protección contra enumeración de correos:** en [Authentication → Configuración](https://console.firebase.google.com/project/) de tu proyecto, activa **«Protección contra la enumeración de correos electrónicos» (Email enumeration protection)**.
+2. Confirma que el método **Correo electrónico/contraseña** quedó activado (Paso 1).
+
+### Paso 5. Descarga la app y pégale tu configuración
+
+- **Android:** descarga el `.apk` de la [última versión publicada](https://github.com/ErDeivih/MuniPay/releases/latest) y ábrelo (Android pedirá permiso para instalar desde el navegador; concédeselo solo para esa instalación). Requiere Android 7 o superior.
+- **Web:** la misma release incluye `munipay-web.zip` (carpeta lista para servir desde cualquier hosting estático) y en la sección de desarrollo se explica cómo servirla en tu propio Firebase Hosting.
+
+Al abrirla por primera vez verás **«Conecta tu Firebase»**: pega el JSON del Paso 2 (o importa el `google-services.json`), pulsa **«Comprobar y guardar»** y listo: la conexión queda guardada en ese dispositivo.
+
+![Pantalla de conexión con Firebase](docs/capturas/conexion-firebase.png)
+
+### Paso 6. Hazte administrador y crea tu equipo
+
+1. Crea tu cuenta con correo y contraseña y verifica el correo que te llega.
+2. En «Mis Equipos», pulsa **Crear Equipo**. Al crear el equipo **quedas como administrador automáticamente**: no hay ningún ajuste especial para el dueño del proyecto, y nadie puede autoascenderse a administrador desde la app.
+3. Comparte el **código de invitación** (8 caracteres) con tus compañeros para que se unan como jugadores. Puedes promover administradores desde Ajustes → Miembros del Equipo.
+4. Si algún día te quedas sin administradores en un equipo: entra en la consola de **tu** proyecto, ve a Firestore → `teamMembers` → el documento `<id-del-equipo>_<tu-id-de-usuario>` y cambia el campo `rol` a `admin`. Solo el dueño del proyecto puede hacerlo así; desde la app está cerrado a propósito.
+
+Para cambiar de proyecto o desconectar un dispositivo: **Ajustes → Conexión con Firebase** (cambiar conexión / borrar conexión; tus datos siguen en tu Firebase, no se borran).
+
+---
+
+## Qué puedes hacer con MuniPay
+
+1. **Crea una cuenta** con correo y contraseña o con Google (si lo activaste). Tendrás que verificar el correo antes de entrar.
+2. **Crea un equipo** (serás su administrador) **o únete a uno** con el código de invitación que te dé tu administrador.
 3. **Si eres jugador:** ves tus multas, lo que has pagado y lo que te queda, y las del resto del equipo.
 4. **Si eres administrador:** además, creas el catálogo de sanciones, pones multas, registras pagos, apuntas gastos del equipo (balones, cenas…), ves el saldo disponible, promueves o expulsas miembros, cierras el equipo a nuevos miembros, cambias el código de invitación y exportas todo a Excel.
 5. **Si te vas del equipo,** tus multas y pagos se conservan a nombre de un «jugador temporal» para no descuadrar las cuentas; si vuelves, el administrador puede vincularlo contigo.
 
-### Privacidad
+## Privacidad
 
-- **Qué se guarda:** tu nombre y apellidos, tu correo, un nombre de usuario (opcional), tu foto de perfil si entras con Google, y los datos de los equipos en los que estás (multas, pagos, gastos, miembros).
-- **Quién lo ve:** solo tú ves tu perfil completo. **Los miembros de tu mismo equipo ven tu nombre, tu correo y tu foto, y las multas y pagos del equipo.** Gente que no está en tu equipo no puede ver nada de eso: se comprueba en el servidor con las reglas de seguridad de Firebase (ver `firestore.rules` y los tests de `test-rules/`).
-- **Dónde se guarda:** en Google Firebase (Authentication y Cloud Firestore), proyecto `multas-c2fed`. No hay publicidad, ni analítica, ni se venden datos.
-- **Fotos de equipo:** son opcionales; solo las pueden subir los administradores y solo las ven los miembros del equipo (siempre que Storage esté activado en el proyecto).
-- **Borrar tus datos:** de momento la app no tiene un botón para borrar la cuenta. Si quieres que se borre tu cuenta y tus datos, [abre una incidencia en GitHub](https://github.com/ErDeivih/MuniPay/issues) o pídeselo al administrador de tu equipo.
+- **Tu proyecto, tus datos:** todo se guarda en el Firebase que conectaste (plan Spark de Google). No hay publicidad, ni analítica nuestra, ni servidor intermedio de MuniPay.
+- **Quién ve qué:** solo tú ves tu perfil completo. Los miembros de tu mismo equipo ven tu nombre, tu correo y tu foto, y las multas y pagos del equipo. Gente de otros equipos no puede ver nada de eso: lo comprueba el servidor con las reglas de seguridad desplegadas en el Paso 3 (pruebas en `test-rules/`).
+- **Borrar tus datos:** la app aún no tiene botón de borrar cuenta. Como dueño del proyecto puedes borrar usuarios en Authentication y documentos en Firestore desde la consola de tu proyecto.
 - Los códigos de invitación dan acceso a un equipo: compártelos solo con los jugadores y cámbialos desde Ajustes si se difunden.
+
+## Problemas típicos
+
+- **«Firebase no ha aceptado la conexión»:** pegaste la configuración de otro proyecto, o mezclaste el `appId` de una app con la `apiKey` de otra. Copia el bloque entero de una sola app registrada.
+- **Entrar da error de permisos:** casi siempre es porque faltan las reglas del Paso 3 o no activaste «Correo electrónico/contraseña» en Authentication.
+- **El script falla al desplegar Storage:** tu proyecto aún no tiene bucket; créalo en la consola (Storage → Empezar) y repite el script. Sin fotos, la app funciona igual.
+- **«Continuar con Google» no aparece o falla en Android:** actívalo en Authentication → Método de inicio de sesión, registra la app Android con el paquete `com.multas.app` y añade la huella SHA-1 del certificado de firma (ver «Firma» abajo).
+- **Cuotas del plan gratuito:** para un equipo normal no se notan; si exportas copias muy a menudo podrían aparecer límites diarios de lectura.
 
 ---
 
@@ -52,7 +113,7 @@ La versión para iPhone es la web instalada desde Safari (no hay app nativa de i
 ### Requisitos
 
 - Flutter 3.35.x (Dart 3.9) y Chrome para web.
-- Para Android: JDK 17 (`JAVA_HOME` apuntando a él) y el SDK de Android (plataforma 36, build-tools 35, NDK 27 — Gradle descarga lo que falte si hay licencias aceptadas).
+- Para Android: JDK 17 (`JAVA_HOME` apuntando a él) y el SDK de Android (plataforma 36, build-tools 35, NDK 27; Gradle descarga lo que falte si hay licencias aceptadas).
 - Para los tests de reglas: Node 18+ y Java 11+ (el emulador de Firebase).
 
 ### Puesta en marcha
@@ -65,102 +126,58 @@ flutter run -d chrome        # web
 flutter run                  # Android con un dispositivo conectado
 ```
 
-`lib/firebase_options.dart` ya apunta al proyecto `multas-c2fed` (esas claves son identificadores públicos de cliente, no secretos). Para usar tu propio proyecto de Firebase: `flutterfire configure`, y despliega ahí las reglas.
+No hay proyecto Firebase incrustado: al arrancar sin conexión guardada verás la pantalla «Conecta tu Firebase». Para desarrollo rápido puedes pegar la configuración de tu proyecto de pruebas (esos valores son identificadores públicos de cliente, no secretos) o importarla desde un archivo. La conexión se guarda con `shared_preferences` y se aplica con `Firebase.initializeApp` antes de crear los proveedores.
+
+`lib/firebase_options.dart` queda como plantilla opcional por si alguien prefiere compilar con su proyecto incrustado vía `flutterfire configure`; la app ya no lo importa y no debe contener el proyecto de nadie. Cambiar de proyecto en caliente (Ajustes) cierra sesión, borra la app Firebase actual y la recrea con la nueva configuración.
 
 ### Compilar
 
 ```bash
 flutter build web --release                 # web → build/web
 flutter build apk --debug                   # Android, para probar
-flutter build apk --release                 # Android, ver "Firma" más abajo
+flutter build apk --release                 # Android, ver «Firma»
 ```
 
-**Firma del APK.** Si existe `android/key.properties` (local, ignorado por Git) el build `release` se firma con ese keystore. Si no existe, el build **no falla**: firma con la clave de depuración local y avisa. Ese APK vale para probar, **no** para publicar ni para actualizar una app instalada con otro firmante.
-`android/app/google-services.json` y `ios/Runner/GoogleService-Info.plist` también están ignorados; no se suben.
+**Nombre de paquete.** El único paquete de Android de esta app es **`com.multas.app`** (`namespace` y `applicationId` en `android/app/build.gradle.kts`, e `iosBundleId` en iOS). La APK antigua v1.0.2 publicada usaba `com.example.flutter_multas` (el de la plantilla de Flutter), así que la nueva se instala como app distinta: quien tenga la anterior debe desinstalarla. Como los datos viven en el Firebase de cada usuario, la instalación nueva arranca con el proyecto que conecte.
+
+**Firma del APK.** Si existe `android/key.properties` (local, ignorado por Git) el build `release` se firma con ese keystore. Si no existe, el build **no falla**: firma con la clave de depuración local y avisa. Ese APK vale para probar, **no** para publicar ni para actualizar una app instalada con otro firmante. Para registrar la huella SHA-1 (Google Sign-In en Android):
+
+```bash
+keytool -list -v -keystore android/munipay.keystore -alias TU_ALIAS
+```
+
+`android/app/google-services.json` y `ios/Runner/GoogleService-Info.plist` están ignorados; no se suben.
+
+### Publicar una versión (GitHub Actions)
+
+El workflow [`.github/workflows/release.yml`](.github/workflows/release.yml) se dispara al crear una etiqueta `v*`: analiza, prueba, compila el APK release y la web, calcula SHA-256 y adjunta todo a una GitHub Release. También puede lanzarse a mano («Run workflow») para compilar sin publicar.
+
+Secretos del repositorio para firmar con tu clave (opcional; sin ellos el APK sale firmado con depuración y el workflow avisa):
+
+| Secreto | Valor |
+|---|---|
+| `ANDROID_KEYSTORE_BASE64` | `base64 -w0 tu-clave.jks` |
+| `ANDROID_KEY_ALIAS` | alias de la clave |
+| `ANDROID_KEY_PASSWORD` | contraseña de la clave |
+| `ANDROID_STORE_PASSWORD` | contraseña del keystore |
+
+Nunca subas el keystore al repositorio. Sube `versionCode`/`versionName` en `pubspec.yaml` antes de crear la etiqueta.
 
 ### Tests
 
 ```bash
 flutter analyze
-flutter test                      # validadores, modelos y widgets (sin Firebase)
-
-cd test-rules && npm install
-npm test                          # 45 tests de reglas de Firestore y Storage con el emulador
+flutter test                                # validadores, modelos, parser de conexión, widgets
+cd test-rules && npm test                   # reglas de Firestore/Storage con el emulador
 ```
 
-`npm test` arranca el emulador de Firebase solo (`firebase emulators:exec`) y comprueba, entre otras cosas, que un equipo no lee los pagos de otro, que nadie se autopromociona a admin y que Storage solo admite al administrador del equipo.
+Las reglas (`firestore.rules`, `storage.rules`) y los índices (`firestore.indexes.json`) son los que despliegan los scripts de `scripts/`. El test del emulador cubre, entre otros casos, que el creador de un equipo queda como administrador al crearlo y que nadie puede hacerse administrador fuera de esa ventana.
 
-### Seguridad y reglas
-
-- `firestore.rules` y `storage.rules` son la fuente de verdad. Resumen: cada usuario solo lee su perfil; un equipo solo lo ven sus miembros; los equipos no se pueden listar; solo el creador (al crear el equipo) o un admin existente puede dar rol de admin; el alta por invitación exige un código válido de la colección `invites/{código}` (solo lectura por id).
-- Equipos creados antes de este cambio: cuando su admin abre el equipo, la app registra su código actual en `invites/` automáticamente.
-- Estructura: `lib/models`, `lib/providers` (Provider), `lib/screens`, `lib/services` (Firebase, exportación), `lib/utils`, `lib/widgets`.
-
----
-
-## Para David: lo que solo puedes hacer tú
-
-Este código está preparado, pero estas cuatro cosas dependen de tus credenciales y de decisiones tuyas. Hasta que las hagas, la demo en vivo sigue con las reglas antiguas.
-
-### 1. Desplegar las reglas (lo más urgente)
-
-Las reglas del repositorio ya no coinciden con las desplegadas. Mientras no las despliegues, cualquier cuenta registrada puede leer pagos y usuarios de otros equipos y hacerse admin.
+### Servir la web en tu propio Firebase Hosting (opcional)
 
 ```bash
-firebase login
-firebase use multas-c2fed
-firebase deploy --only firestore:rules,firestore:indexes,storage
+flutter build web --release
+firebase deploy --only hosting --project TU-ID-DE-PROYECTO
 ```
 
-Antes, mira en [Firebase Console](https://console.firebase.google.com) → Firestore → Reglas cuáles son las que hay ahora (y Storage → Reglas). Si el bucket de Storage no está creado, `deploy --only storage` falla; sin él las fotos de equipo no funcionan (necesita plan Blaze) y el resto de la app no se ve afectado.
-
-**Después de desplegar (importante):**
-
-- Publica también la web nueva (`flutter build web --release && firebase deploy --only hosting`). La web antigua usaba consultas que las reglas nuevas rechazan (por ejemplo, buscar equipos por código), así que **reglas y web nueva deben salir juntas**.
-- Los equipos que ya existen siguen funcionando: cuando su administrador abre el equipo, la app registra el código en `invites/`. Hasta entonces, nadie podrá unirse con ese código. Dile a los administradores que entren una vez.
-- Mira en Authentication → Usuarios si hay cuentas que no reconoces y valora cambiar los códigos de invitación de equipos reales (Ajustes → Código de invitación → Generar nuevo): los códigos antiguos de 6 caracteres se pudieron enumerar mientras las reglas antiguas estaban activas.
-- Comprueba una vez con dos cuentas de prueba de dos equipos distintos que cada una solo ve lo suyo.
-- En Authentication → Settings, activa la protección contra enumeración de correos («Email enumeration protection») si está disponible. La app ya no pregunta si un correo existe antes de registrarse; con esa opción activa, Firebase tampoco distingue «correo ya registrado» de otros errores.
-
-### 2. Firmar el APK con tu keystore
-
-Con la clave de depuración el APK se instala pero no sirve para distribuir. Para publicar:
-
-1. Localiza el keystore con el que firmaste `v1.0.2` (el de `android/key.properties` de tu otra máquina). Si lo perdiste, no se podrá actualizar sobre esa versión: habrá que pedir desinstalar y reinstalar.
-2. Crea `android/key.properties` (no se sube a Git) con:
-   ```
-   storeFile=../ruta/a/tu-keystore.jks
-   storePassword=...
-   keyAlias=...
-   keyPassword=...
-   ```
-3. `flutter build apk --release` → `build/app/outputs/flutter-apk/app-release.apk`.
-4. Comprueba la firma y anota el SHA-256 para la release:
-   ```bash
-   apksigner verify --verbose --print-certs app-release.apk
-   certutil -hashfile app-release.apk SHA256     # Windows
-   ```
-
-**Decisión pendiente — identificador del paquete.** El APK publicado (`v1.0.2`) se instaló como `com.example.flutter_multas`; el código actual usa `com.multas.app` desde hace varios commits. Android los trata como apps distintas: una convivirá con la otra y no se actualizarán entre sí. Elige uno: si mantienes `com.multas.app`, avisa de que es una instalación nueva; si prefieres actualizar la anterior, cambia `applicationId` en `android/app/build.gradle.kts` al antiguo. Registra en Firebase (Configuración del proyecto → tu app Android) el paquete y la huella SHA-1/SHA-256 de tu keystore, necesarios para «Continuar con Google».
-
-### 3. Publicar la release
-
-1. Sube `version` en `pubspec.yaml` (p. ej. `1.1.0+2`; el número tras `+` es el `versionCode` y tiene que subir siempre).
-2. GitHub → Releases → *Draft a new release* → crea la etiqueta (`v1.1.0`), adjunta el `.apk` firmado, pega el SHA-256 en las notas y publica.
-3. Prueba el APK en un móvil real antes de anunciarlo: registro con correo, verificación, crear equipo, invitar con código con otra cuenta, multa, pago, exportar Excel.
-
-### 4. Otras decisiones que son tuyas
-
-- **Licencia:** este repositorio no tiene ninguna; elige una y añade el archivo `LICENSE`.
-- **Política de privacidad y borrado de cuenta:** la app aún no tiene pantalla de política ni botón de borrar cuenta (ver «Privacidad» arriba). Antes de difundirla fuera de un equipo piloto conviene añadirlas.
-- **Dependencias:** hay 94 paquetes con versiones nuevas incompatibles con las restricciones actuales (FlutterFire, Google Sign-In…). No es urgente para el piloto; conviene actualizarlas en bloque con tiempo de pruebas.
-
----
-
-## Licencia
-
-Sin licencia por ahora (ver arriba).
-
-## Autor
-
-[ErDeivih](https://github.com/ErDeivih)
+El `firebase.json` del repo ya sirve `build/web` con reescritura a `index.html` y cabeceras de caché correctas para la PWA.
