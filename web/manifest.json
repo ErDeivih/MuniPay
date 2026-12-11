@@ -31,5 +31,13 @@
             "type": "image/png",
             "purpose": "maskable"
         }
+    ],
+    "lang": "es",
+    "scope": ".",
+    "id": ".",
+    "categories": [
+        "finance",
+        "sports",
+        "productivity"
     ]
 }

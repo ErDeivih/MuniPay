@@ -40,17 +40,28 @@ android {
     }
 
     signingConfigs {
-        create("release") {
-            keyAlias = keystoreProperties["keyAlias"] as String?
-            keyPassword = keystoreProperties["keyPassword"] as String?
-            storeFile = keystoreProperties["storeFile"]?.let { rootProject.file(it) }
-            storePassword = keystoreProperties["storePassword"] as String?
+        // Solo se define la firma de release si existe android/key.properties
+        // (archivo local, nunca en Git). Sin él, el build sigue funcionando.
+        if (keystorePropertiesFile.exists()) {
+            create("release") {
+                keyAlias = keystoreProperties["keyAlias"] as String?
+                keyPassword = keystoreProperties["keyPassword"] as String?
+                storeFile = keystoreProperties["storeFile"]?.let { rootProject.file(it) }
+                storePassword = keystoreProperties["storePassword"] as String?
+            }
         }
     }
 
     buildTypes {
         release {
-            signingConfig = signingConfigs.getByName("release")
+            signingConfig = if (keystorePropertiesFile.exists()) {
+                signingConfigs.getByName("release")
+            } else {
+                // Sin key.properties: APK firmado con la clave de depuracion local.
+                // Sirve para probar, NO para publicar ni para actualizar una app ya instalada.
+                logger.warn("MuniPay: no hay android/key.properties; el APK release se firma con la clave de depuracion")
+                signingConfigs.getByName("debug")
+            }
         }
     }
 }
