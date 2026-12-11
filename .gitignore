@@ -52,7 +52,13 @@ app.*.map.json
 google-services.json
 GoogleService-Info.plist
 
-# Nota: firebase_options.dart SÍ se sube (contiene config pública)
+# Nota: firebase_options.dart SÍ se sube, pero ya no contiene ningún
+# proyecto: es una plantilla sin claves (la app pide la conexión al usuario).
+
+# Firma de Android: jamás al repositorio (en CI va como secreto de GitHub)
+android/key.properties
+**/*.keystore
+**/*.jks
 
 # Tests de reglas de Firebase
 test-rules/node_modules/
