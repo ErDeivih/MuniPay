@@ -1,4 +1,4 @@
-package com.example.flutter_multas
+package com.multas.app
 
 import io.flutter.embedding.android.FlutterActivity
 
