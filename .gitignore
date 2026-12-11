@@ -52,3 +52,7 @@ google-services.json
 GoogleService-Info.plist
 
 # Nota: firebase_options.dart SÍ se sube (contiene config pública)
+
+# Tests de reglas de Firebase
+test-rules/node_modules/
+*-debug.log
