@@ -120,6 +120,7 @@ Antes, mira en [Firebase Console](https://console.firebase.google.com) → Fires
 - Los equipos que ya existen siguen funcionando: cuando su administrador abre el equipo, la app registra el código en `invites/`. Hasta entonces, nadie podrá unirse con ese código. Dile a los administradores que entren una vez.
 - Mira en Authentication → Usuarios si hay cuentas que no reconoces y valora cambiar los códigos de invitación de equipos reales (Ajustes → Código de invitación → Generar nuevo): los códigos antiguos de 6 caracteres se pudieron enumerar mientras las reglas antiguas estaban activas.
 - Comprueba una vez con dos cuentas de prueba de dos equipos distintos que cada una solo ve lo suyo.
+- En Authentication → Settings, activa la protección contra enumeración de correos («Email enumeration protection») si está disponible. La app ya no pregunta si un correo existe antes de registrarse; con esa opción activa, Firebase tampoco distingue «correo ya registrado» de otros errores.
 
 ### 2. Firmar el APK con tu keystore
 
