@@ -15,7 +15,12 @@ if (keystorePropertiesFile.exists()) {
 }
 
 android {
-    namespace = "com.example.flutter_multas"
+    // Paquete único y definitivo de MuniPay: com.multas.app
+    // (namespace == applicationId). La APK antigua v1.0.2 publicada usaba
+    // el de la plantilla de Flutter (com.example.flutter_multas), así que
+    // esta versión se instala como app nueva: hay que desinstalar la
+    // anterior. Los datos viven en el Firebase de cada usuario, no en la APK.
+    namespace = "com.multas.app"
     compileSdk = flutter.compileSdkVersion
     ndkVersion = flutter.ndkVersion
 
