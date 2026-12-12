@@ -32,6 +32,8 @@ class _SplashScreenState extends State<SplashScreen> {
     
     final authProvider = Provider.of<AuthProvider>(context, listen: false);
     final teamProvider = Provider.of<TeamProvider>(context, listen: false);
+    // Capturar el Navigator antes de los awaits: el BuildContext puede caducar.
+    final navigator = Navigator.of(context);
     
     Logger.debug('Esperando carga inicial... isLoading: ${authProvider.isLoading}', 'AUTH');
     
@@ -63,7 +65,7 @@ class _SplashScreenState extends State<SplashScreen> {
           
           if (teamProvider.currentTeam != null) {
             Logger.debug('Equipo restaurado, navegando a: $savedRoute', 'ROUTE');
-            Navigator.of(context).pushReplacement(
+            navigator.pushReplacement(
               MaterialPageRoute(builder: (_) => const HomeScreen()),
             );
             return;
@@ -72,18 +74,18 @@ class _SplashScreenState extends State<SplashScreen> {
         
         // Si no se puede restaurar, ir a selección de equipos
         Logger.debug('Navegando a TeamSelectionScreen', 'AUTH');
-        Navigator.of(context).pushReplacement(
+        navigator.pushReplacement(
           MaterialPageRoute(builder: (_) => const TeamSelectionScreen()),
         );
       } else {
         Logger.debug('Navegando a EmailVerificationScreen', 'AUTH');
-        Navigator.of(context).pushReplacement(
+        navigator.pushReplacement(
           MaterialPageRoute(builder: (_) => const EmailVerificationScreen()),
         );
       }
     } else {
       Logger.debug('Navegando a AuthScreen', 'AUTH');
-      Navigator.of(context).pushReplacement(
+      navigator.pushReplacement(
         MaterialPageRoute(builder: (_) => const AuthScreen()),
       );
     }

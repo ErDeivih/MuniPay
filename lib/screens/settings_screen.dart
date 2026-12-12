@@ -7,6 +7,7 @@ import '../services/firestore_service.dart';
 import '../services/backup_service.dart';
 import '../services/team_photo_service.dart';
 import '../services/route_service.dart';
+import '../services/firebase_config_service.dart';
 // import '../widgets/common_widgets.dart'; // Removed unused import
 import '../widgets/team_photo_avatar.dart';
 import '../widgets/user_photo_avatar.dart';
@@ -17,6 +18,7 @@ import '../utils/logger.dart';
 import 'team_selection_screen.dart';
 import 'sanctions_screen.dart';
 import 'members_screen.dart';
+import 'firebase_setup_screen.dart';
 
 class SettingsScreen extends StatelessWidget {
   const SettingsScreen({super.key});
@@ -96,7 +98,9 @@ class SettingsScreen extends StatelessWidget {
             const SizedBox(height: 16),
           ],
           */
-          
+
+          const _FirebaseConnectionSection(),
+
           _SettingsSection(
             title: 'Equipo',
             items: [
@@ -297,7 +301,7 @@ class SettingsScreen extends StatelessWidget {
                   
                   // Recargar miembros del equipo para reflejar el cambio
                   if (teamProvider.currentTeam != null) {
-                    teamProvider.notifyListeners();
+                    teamProvider.refresh();
                   }
                 }
               } catch (e) {
@@ -1269,7 +1273,8 @@ class _TeamPhotoSectionState extends State<_TeamPhotoSection> {
       if (mounted) {
         // Esperar un momento para asegurar que Firestore se actualice
         await Future.delayed(const Duration(milliseconds: 500));
-        
+        if (!mounted) return;
+
         // Recargar equipo para obtener nueva foto
         final teamProvider = Provider.of<TeamProvider>(context, listen: false);
         final firestoreService = FirestoreService();
@@ -1285,6 +1290,7 @@ class _TeamPhotoSectionState extends State<_TeamPhotoSection> {
           setState(() {});
         }
 
+        if (!mounted) return;
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
             content: Text('✅ Foto actualizada correctamente'),
@@ -1350,6 +1356,7 @@ class _TeamPhotoSectionState extends State<_TeamPhotoSection> {
           teamProvider.setCurrentTeam(updatedTeam);
         }
 
+        if (!mounted) return;
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
             content: Text('✅ Foto eliminada correctamente'),
@@ -1399,7 +1406,7 @@ class _TeamPhotoSectionState extends State<_TeamPhotoSection> {
                 if (_isUploading)
                   Positioned.fill(
                     child: Container(
-                      decoration: BoxDecoration(
+                      decoration: const BoxDecoration(
                         color: Colors.black54,
                         shape: BoxShape.circle,
                       ),
@@ -1431,3 +1438,106 @@ class _TeamPhotoSectionState extends State<_TeamPhotoSection> {
 
 // Las implementaciones completas están en archivos separados
 // Ver: sanctions_screen.dart y members_screen.dart
+
+/// Sección «Conexión con Firebase»: proyecto al que está conectada esta
+/// copia de la app, con opción de cambiarlo o de borrar la conexión.
+class _FirebaseConnectionSection extends StatefulWidget {
+  const _FirebaseConnectionSection();
+
+  @override
+  State<_FirebaseConnectionSection> createState() =>
+      _FirebaseConnectionSectionState();
+}
+
+class _FirebaseConnectionSectionState extends State<_FirebaseConnectionSection> {
+  UserFirebaseConfig? _config;
+  bool _loading = true;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    final config = await FirebaseConfigStorage.load();
+    if (!mounted) return;
+    setState(() {
+      _config = config;
+      _loading = false;
+    });
+  }
+
+  Future<void> _changeConnection() async {
+    await Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => FirebaseSetupScreen(
+          firstRun: false,
+          onConfigured: (config) =>
+              FirebaseConfigService.replaceWith(config),
+        ),
+      ),
+    );
+    // Si el cambio prospera, la raíz se reconstruye sola (revisionNotifier).
+    if (mounted) await _load();
+  }
+
+  Future<void> _disconnect() async {
+    final confirmado = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Borrar la conexión'),
+        content: const Text(
+          'Este dispositivo se desconectará de tu proyecto Firebase y al '
+          'abrir la app pedirá una conexión nueva.\n\n'
+          'Se cerrará tu sesión. Tus datos NO se borran: siguen en tu '
+          'Firebase, tal como los dejaste.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: const Text('Cancelar'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(true),
+            style: TextButton.styleFrom(foregroundColor: Colors.red),
+            child: const Text('Borrar conexión'),
+          ),
+        ],
+      ),
+    );
+    if (confirmado != true || !mounted) return;
+    await FirebaseConfigService.disconnect();
+    // La raíz se reconstruye y vuelve a la pantalla de conexión.
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return _SettingsSection(
+      title: 'Conexión con Firebase',
+      items: [
+        _SettingsItem(
+          icon: Icons.cloud_done,
+          title: 'Proyecto conectado',
+          subtitle: _loading
+              ? 'Comprobando…'
+              : (_config?.projectId ?? 'Sin conexión guardada'),
+          onTap: () {},
+        ),
+        _SettingsItem(
+          icon: Icons.swap_horiz,
+          title: 'Cambiar conexión',
+          subtitle: 'Usar otro proyecto Firebase en este dispositivo',
+          onTap: _changeConnection,
+        ),
+        _SettingsItem(
+          icon: Icons.cloud_off,
+          title: 'Borrar conexión',
+          subtitle: 'Desconectar este dispositivo de tu proyecto',
+          onTap: _disconnect,
+          textColor: Colors.red,
+        ),
+      ],
+    );
+  }
+}

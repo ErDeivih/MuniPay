@@ -149,7 +149,7 @@ class _PaymentsScreenState extends State<PaymentsScreen> {
                             style: Theme.of(context).textTheme.bodySmall,
                           ),
                           Text(
-                            '€${totalPagado.toStringAsFixed(2)}',
+                            'â‚¬${totalPagado.toStringAsFixed(2)}',
                             style: Theme.of(context).textTheme.headlineMedium?.copyWith(
                               fontWeight: FontWeight.bold,
                               color: Colors.green,
@@ -216,7 +216,7 @@ class _PaymentsScreenState extends State<PaymentsScreen> {
                                   ),
                                   const SizedBox(width: 8),
                                   Text(
-                                    '€${payment.montoPagado.toStringAsFixed(2)}',
+                                    'â‚¬${payment.montoPagado.toStringAsFixed(2)}',
                                     style: Theme.of(context).textTheme.titleLarge?.copyWith(
                                           fontWeight: FontWeight.bold,
                                           color: Colors.green,
@@ -272,7 +272,6 @@ class _PaymentsScreenState extends State<PaymentsScreen> {
             return StreamBuilder<List<TempPlayer>>(
               stream: _firestoreService.getTempPlayers(teamProvider.currentTeam!.id),
               builder: (context, tempSnapshot) {
-                final tempPlayers = tempSnapshot.data ?? [];
                 
                 return SizedBox(
                   width: double.maxFinite,
@@ -333,9 +332,9 @@ class _PaymentsScreenState extends State<PaymentsScreen> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(
+            const Text(
               'Â¿EstÃ¡s seguro de eliminar este pago?',
-              style: const TextStyle(fontWeight: FontWeight.bold),
+              style: TextStyle(fontWeight: FontWeight.bold),
             ),
             const SizedBox(height: 16),
               Container(
@@ -349,7 +348,7 @@ class _PaymentsScreenState extends State<PaymentsScreen> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text('Jugador: ${payment.jugadorName}'),
-                  Text('Monto: €${payment.montoPagado.toStringAsFixed(2)}'),
+                  Text('Monto: â‚¬${payment.montoPagado.toStringAsFixed(2)}'),
                   Text('Fecha: ${DateFormat('dd/MM/yyyy HH:mm').format(payment.fechaPago)}'),
                 ],
               ),
@@ -443,7 +442,6 @@ class _RegisterPaymentScreenState extends State<RegisterPaymentScreen> {
   @override
   Widget build(BuildContext context) {
     final teamProvider = Provider.of<TeamProvider>(context);
-    final authProvider = Provider.of<AuthProvider>(context); // Keep this, it is used for registradoPor
 
 
     return Scaffold(
@@ -505,7 +503,8 @@ class _RegisterPaymentScreenState extends State<RegisterPaymentScreen> {
                       }
                       
                       return DropdownButtonFormField<String>(
-                        value: currentValue,
+                        key: ValueKey(currentValue),
+                        initialValue: currentValue,
                         decoration: const InputDecoration(
                           border: OutlineInputBorder(),
                           hintText: 'Selecciona un jugador',
@@ -592,7 +591,8 @@ class _RegisterPaymentScreenState extends State<RegisterPaymentScreen> {
                 ),
                 const SizedBox(height: 8),
                 DropdownButtonFormField<String>(
-                  value: _selectedFineId,
+                  key: ValueKey(_selectedFineId),
+                  initialValue: _selectedFineId,
                   decoration: const InputDecoration(
                     border: OutlineInputBorder(),
                     hintText: 'Selecciona una multa',
@@ -601,7 +601,7 @@ class _RegisterPaymentScreenState extends State<RegisterPaymentScreen> {
                     return DropdownMenuItem(
                       value: fine.id,
                       child: Text(
-                        '${fine.sancionName.isEmpty ? "Multa manual" : fine.sancionName} - Pendiente: €${fine.montoPendiente.toStringAsFixed(2)}',
+                        '${fine.sancionName.isEmpty ? "Multa manual" : fine.sancionName} - Pendiente: â‚¬${fine.montoPendiente.toStringAsFixed(2)}',
                       ),
                     );
                   }).toList(),

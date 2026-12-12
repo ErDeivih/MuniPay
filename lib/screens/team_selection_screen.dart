@@ -184,13 +184,12 @@ class _TeamSelectionScreenState extends State<TeamSelectionScreen> {
 
       Logger.team('✅ Equipo configurado, navegando...');
 
-      // Navegar
-      if (mounted) {
-        Navigator.pushReplacement(
-          context,
-          MaterialPageRoute(builder: (_) => const HomeScreen()),
-        );
-      }
+      // Navegar (hay guardas de mounted tras el await-loadUserRole)
+      if (!context.mounted) return;
+      Navigator.pushReplacement(
+        context,
+        MaterialPageRoute(builder: (_) => const HomeScreen()),
+      );
     } catch (e) {
       _isNavigating = false;
       Logger.error('Error en _selectTeam', error: e, tag: 'TEAM');

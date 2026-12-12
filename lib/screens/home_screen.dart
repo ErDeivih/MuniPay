@@ -200,8 +200,6 @@ class AdminDashboard extends StatelessWidget {
         }
 
         final teamStats = teamSnapshot.data ?? {};
-        final totalDeudaEquipo = teamStats['totalDeuda'] ?? 0;
-        final totalPagadoEquipo = teamStats['totalPagado'] ?? 0;
         final totalPendienteEquipo = teamStats['totalPendiente'] ?? 0;
 
         return FutureBuilder<Map<String, double>>(
@@ -216,7 +214,6 @@ class AdminDashboard extends StatelessWidget {
               future: _firestoreService.getPlayerStats(teamId, userId),
               builder: (context, playerSnapshot) {
                 final playerStats = playerSnapshot.data ?? {};
-                final miDeuda = playerStats['totalDeuda'] ?? 0;
                 final miPagado = playerStats['totalPagado'] ?? 0;
                 final miPendiente = playerStats['totalPendiente'] ?? 0;
 
@@ -451,15 +448,12 @@ class _PlayerDashboardState extends State<PlayerDashboard> {
         final financeStats = snapshot.data?[1] ?? {};
         final playerStats = snapshot.data?[2] ?? {};
         
-        final totalDeudaEquipo = teamStats['totalDeuda'] ?? 0;
-        final totalPagadoEquipo = teamStats['totalPagado'] ?? 0;
         final totalPendienteEquipo = teamStats['totalPendiente'] ?? 0;
         
         final recaudado = financeStats['recaudado'] ?? 0;
         final gastado = financeStats['gastado'] ?? 0;
         final disponible = financeStats['disponible'] ?? 0;
         
-        final miDeuda = playerStats['totalDeuda'] ?? 0;
         final miPagado = playerStats['totalPagado'] ?? 0;
         final miPendiente = playerStats['totalPendiente'] ?? 0;
 
@@ -847,33 +841,6 @@ class _QuickActionCard extends StatelessWidget {
       ),
     );
   }
-}
-
-// Helper para mostrar estadísticas financieras
-Widget _buildFinancialStat(BuildContext context, String label, String value, IconData icon, Color color) {
-  return Column(
-    children: [
-      Icon(icon, color: color, size: 20),
-      const SizedBox(height: 4),
-      Text(
-        label,
-        style: TextStyle(
-          fontSize: 12,
-          color: Colors.grey[700],
-          fontWeight: FontWeight.w500,
-        ),
-      ),
-      const SizedBox(height: 4),
-      Text(
-        value,
-        style: TextStyle(
-          fontSize: 16,
-          fontWeight: FontWeight.bold,
-          color: color,
-        ),
-      ),
-    ],
-  );
 }
 
 // Las clases NewFineScreen, RegisterPaymentScreen, etc. están definidas en sus respectivos archivos

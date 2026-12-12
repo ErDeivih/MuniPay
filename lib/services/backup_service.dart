@@ -5,11 +5,26 @@ import 'package:excel/excel.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
-import 'package:cross_file/cross_file.dart';
 import '../utils/logger.dart';
 
 class BackupService {
   final FirebaseFirestore _firestore = FirebaseFirestore.instance;
+
+  /// Nombre de un usuario según su membresía en el equipo. Los perfiles
+  /// (users/) son privados de cada usuario, así que no se leen los de otros.
+  /// Devuelve null si ya no es miembro.
+  Future<String?> _nombreMiembro(String teamId, String userId) async {
+    try {
+      final doc = await _firestore
+          .collection('teamMembers')
+          .doc('${teamId}_$userId')
+          .get();
+      final nombre = doc.data()?['userName'];
+      return nombre is String && nombre.isNotEmpty ? nombre : null;
+    } catch (_) {
+      return null;
+    }
+  }
 
   /// Genera un backup completo de toda la aplicación en un archivo Excel
   /// Incluye: Equipos, Jugadores, Multas, Pagos, Gastos
@@ -67,11 +82,7 @@ class BackupService {
     // Obtener nombre del creador
     String creadorNombre = 'Desconocido';
     if (teamData['creadoPor'] != null) {
-      final userDoc = await _firestore.collection('users').doc(teamData['creadoPor']).get();
-      if (userDoc.exists) {
-        final userData = userDoc.data();
-        creadorNombre = userData?['displayName'] ?? userData?['email'] ?? 'Desconocido';
-      }
+      creadorNombre = await _nombreMiembro(teamId, teamData['creadoPor'].toString()) ?? 'Desconocido';
     }
     
     sheet.appendRow([
@@ -136,11 +147,7 @@ class BackupService {
       // Obtener nombre del creador
       String creadorNombre = '';
       if (data['creadoPor'] != null) {
-        final userDoc = await _firestore.collection('users').doc(data['creadoPor']).get();
-        if (userDoc.exists) {
-          final userData = userDoc.data();
-          creadorNombre = userData?['displayName'] ?? userData?['email'] ?? '';
-        }
+        creadorNombre = await _nombreMiembro(teamId, data['creadoPor'].toString()) ?? '';
       }
       
       sheet.appendRow([
@@ -232,11 +239,7 @@ class BackupService {
       // Obtener nombre de quien creó la multa
       String creadoPorNombre = '';
       if (data['creadoPor'] != null) {
-        final userDoc = await _firestore.collection('users').doc(data['creadoPor']).get();
-        if (userDoc.exists) {
-          final userData = userDoc.data();
-          creadoPorNombre = userData?['displayName'] ?? userData?['email'] ?? '';
-        }
+        creadoPorNombre = await _nombreMiembro(teamId, data['creadoPor'].toString()) ?? '';
       }
       
       sheet.appendRow([
@@ -292,11 +295,7 @@ class BackupService {
       // Obtener nombre de quien registró
       String registradoPorNombre = '';
       if (data['registradoPor'] != null) {
-        final userDoc = await _firestore.collection('users').doc(data['registradoPor']).get();
-        if (userDoc.exists) {
-          final userData = userDoc.data();
-          registradoPorNombre = userData?['displayName'] ?? userData?['email'] ?? '';
-        }
+        registradoPorNombre = await _nombreMiembro(teamId, data['registradoPor'].toString()) ?? '';
       }
       
       sheet.appendRow([
@@ -343,11 +342,7 @@ class BackupService {
       // Obtener nombre de quien registró
       String registradoPorNombre = data['registradoPorNombre']?.toString() ?? '';
       if (registradoPorNombre.isEmpty && data['registradoPor'] != null) {
-        final userDoc = await _firestore.collection('users').doc(data['registradoPor']).get();
-        if (userDoc.exists) {
-          final userData = userDoc.data();
-          registradoPorNombre = userData?['displayName'] ?? userData?['email'] ?? '';
-        }
+        registradoPorNombre = await _nombreMiembro(teamId, data['registradoPor'].toString()) ?? '';
       }
       
       sheet.appendRow([

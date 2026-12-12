@@ -205,8 +205,8 @@ class _ExpensesScreenState extends State<ExpensesScreen> {
       floatingActionButton: isAdmin
           ? FloatingActionButton(
               onPressed: () => _showAddExpenseDialog(context, currentTeam.id, authProvider, teamProvider),
-              child: const Icon(Icons.add),
               tooltip: 'Añadir gasto',
+              child: const Icon(Icons.add),
             )
           : null,
     );
@@ -357,7 +357,7 @@ class _ExpensesScreenState extends State<ExpensesScreen> {
       );
       
       // Refrescar estadísticas en home y esta pantalla
-      teamProvider.notifyListeners();
+      teamProvider.refresh();
       setState(() {});
     } catch (e) {
       Logger.error('Error creando gasto', error: e, tag: 'EXPENSES');
@@ -470,7 +470,7 @@ class _ExpensesScreenState extends State<ExpensesScreen> {
       );
       
       // Refrescar estadísticas en home y esta pantalla
-      teamProvider.notifyListeners();
+      teamProvider.refresh();
       setState(() {});
     } catch (e) {
       Logger.error('Error actualizando gasto', error: e, tag: 'EXPENSES');
@@ -503,7 +503,7 @@ class _ExpensesScreenState extends State<ExpensesScreen> {
                 );
                 
                 // Refrescar estadísticas en home y esta pantalla
-                teamProvider.notifyListeners();
+                teamProvider.refresh();
                 setState(() {});
               } catch (e) {
                 Logger.error('Error eliminando gasto', error: e, tag: 'EXPENSES');

@@ -39,6 +39,7 @@ dependencies:
   path_provider: ^2.1.4
   share_plus: ^10.0.2
   shared_preferences: ^2.5.4
+  web: ^1.1.1  # Interops web (sustituye a dart:html, deprecado)
 
 dev_dependencies:
   flutter_test:

@@ -1,4 +1,6 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Firebase (Auth, Firestore, Storage) necesita red tambien en release -->
+    <uses-permission android:name="android.permission.INTERNET"/>
     <application
         android:label="MuniPay"
         android:name="${applicationName}"

@@ -18,7 +18,7 @@ class AppConstants {
   static const int maxPasswordLength = 50;
   static const int maxNombreLength = 50;
   static const int maxEmailLength = 100;
-  static const int invitationCodeLength = 6;
+  static const int invitationCodeLength = 8;
   static const int maxNotasLength = 500;
   
   static const double minMonto = 0.01;

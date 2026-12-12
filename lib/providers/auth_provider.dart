@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
-import 'package:flutter/foundation.dart' show kIsWeb;
 import '../models/models.dart';
 import '../services/auth_service.dart';
 import '../utils/logger.dart';
@@ -162,15 +161,6 @@ class AuthProvider with ChangeNotifier {
   }
 
   // ========== ACCOUNT LINKING ==========
-
-  /// Obtener métodos de autenticación para un email
-  Future<List<String>> getSignInMethodsForEmail(String email) async {
-    try {
-      return await _authService.getSignInMethodsForEmail(email);
-    } catch (e) {
-      rethrow;
-    }
-  }
 
   /// Vincular Email/Password a cuenta actual
   Future<void> linkEmailPassword(String email, String password) async {
