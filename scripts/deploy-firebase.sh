@@ -20,7 +20,7 @@ while [[ $# -gt 0 ]]; do
     --project=*) PROJECT_ID="${1#*=}"; shift ;;
     --dry-run) DRY_RUN=1; shift ;;
     -h|--help)
-      sed -n '2,12p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+      sed -n '2,11p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
     -*) echo "Opción no reconocida: $1" >&2; exit 2 ;;
     *) PROJECT_ID="$1"; shift ;;
   esac
