@@ -65,7 +65,7 @@ Las reglas son lo que impide que un equipo vea los datos de otro. Están en este
 
 ### Paso 5. Descarga la app y pégale tu configuración
 
-- **Android:** descarga el `.apk` de la [última versión publicada](https://github.com/ErDeivih/MuniPay/releases/latest) y ábrelo (Android pedirá permiso para instalar desde el navegador; concédeselo solo para esa instalación). Requiere Android 7 o superior.
+- **Android:** descarga el `.apk` de la [última versión publicada](https://github.com/davidperezvelasco/MuniPay/releases/latest) y ábrelo (Android pedirá permiso para instalar desde el navegador; concédeselo solo para esa instalación). Requiere Android 7 o superior.
 - **Web:** la misma release incluye `munipay-web.zip` (carpeta lista para servir desde cualquier hosting estático) y en la sección de desarrollo se explica cómo servirla en tu propio Firebase Hosting.
 
 Al abrirla por primera vez verás **«Conecta tu Firebase»**: pega el JSON del Paso 2 (o importa el `google-services.json`), pulsa **«Comprobar y guardar»** y listo: la conexión queda guardada en ese dispositivo.
@@ -119,7 +119,7 @@ Para cambiar de proyecto o desconectar un dispositivo: **Ajustes → Conexión c
 ### Puesta en marcha
 
 ```bash
-git clone https://github.com/ErDeivih/MuniPay
+git clone https://github.com/davidperezvelasco/MuniPay
 cd MuniPay
 flutter pub get
 flutter run -d chrome        # web
