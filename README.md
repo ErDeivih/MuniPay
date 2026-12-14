@@ -4,6 +4,12 @@ Multas, pagos y gastos de tu equipo deportivo, en un solo sitio. Los jugadores v
 
 **MuniPay no tiene servidor central.** Cada equipo usa su propia copia, conectada a su propio proyecto de Firebase gratuito (plan Spark de Google). Esta app no trae ningún proyecto «de fábrica»: la descargas, la conectas a tu Firebase en el primer arranque y tus datos quedan solo en tu proyecto, no en el de ningún tercero.
 
+## Capturas
+
+| Entrar | Conectar con tu Firebase |
+|---|---|
+| <img src="docs/capturas/01-acceso.png" alt="Pantalla de acceso a MuniPay" width="360" /> | <img src="docs/capturas/conexion-firebase.png" alt="Pantalla «Conecta tu Firebase»" width="270" /> |
+
 ---
 
 ## Tu propio MuniPay en unos 15 minutos
@@ -181,3 +187,11 @@ firebase deploy --only hosting --project TU-ID-DE-PROYECTO
 ```
 
 El `firebase.json` del repo ya sirve `build/web` con reescritura a `index.html` y cabeceras de caché correctas para la PWA.
+
+## Licencia
+
+Este repositorio **no tiene fichero `LICENSE`**: no puede darse por licenciado. Si quieres usarlo o reutilizarlo, pregúntale antes al autor.
+
+## Presentación
+
+[Ficha de presentación en el portfolio](https://davidperezvelasco.github.io/proyectos/munipay/)
