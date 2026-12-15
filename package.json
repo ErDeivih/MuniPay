@@ -1,0 +1,26 @@
+{
+  "name": "munipay-autoalojado",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Servidor y demo autoalojada de MuniPay (SQLite local, PostgreSQL opcional por DATABASE_URL)",
+  "main": "server/src/server.js",
+  "scripts": {
+    "dev": "node server/src/server.js",
+    "start": "node server/src/server.js",
+    "seed": "node server/src/seed.js",
+    "reset-password": "node server/src/reset-password.js",
+    "test:api": "node --test server/test/*.test.js",
+    "capturas": "node scripts/capturas.mjs"
+  },
+  "dependencies": {
+    "bcryptjs": "^3.0.2",
+    "express": "^4.21.2",
+    "pg": "^8.13.1"
+  },
+  "devDependencies": {
+    "playwright": "^1.49.1"
+  },
+  "engines": {
+    "node": ">=22.5"
+  }
+}
