@@ -1,8 +1,8 @@
 # Publica una GitHub Release con el APK de Android y la versión web
 # compilados de la etiqueta creada (tags v*).
 #
-# La app no trae ningún proyecto Firebase incrustado: compila igual para
-# cualquier usuario, que conectará su propio Firebase al primer arranque.
+# La app compila como cliente de la API de MuniPay autoalojado. Por defecto
+# apunta a http://localhost:8080; para un móvil real, compila con --dart-define=API_URL=...
 #
 # Firma del APK (secretos del repositorio, todos opcionales):
 #   ANDROID_KEYSTORE_BASE64   keystore en base64 (keytool -exportCerts / fichero .jks)
@@ -107,7 +107,7 @@ jobs:
 
             Descarga `munipay-android.apk` (Android 7 o superior) o usa `munipay-web.zip` (carpeta build/web lista para cualquier hosting estático). La suma SHA-256 de cada archivo está en `SHA256SUMS.txt`.
 
-            **Primera vez:** la app no trae ningún servidor. Al abrirla te pedirá la configuración de TU proyecto Firebase gratuito (plan Spark). Sigue la guía «Tu propio MuniPay» del README: crear el proyecto, desplegar reglas e índices con el script, pegar la configuración y crear tu cuenta. Quedas como administrador del primer equipo que crees.
+            **Primera vez:** MuniPay funciona con un servidor propio (SQLite o PostgreSQL) que se arranca con `docker compose up` o `npm run dev`. Sigue la guía `docs/AUTOALOJADO.md` del repositorio: crea tu cuenta en la app o usa el usuario demo de la semilla y crea tu primer equipo. La web puede compilarse con `flutter build web --release` desde el mismo repositorio.
 
             Si venías de una versión anterior firmada con otra clave, desinstálala antes: esta APK usa el paquete `com.multas.app`.
           generate_release_notes: true

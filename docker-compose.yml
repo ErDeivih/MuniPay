@@ -1,0 +1,41 @@
+services:
+  munipay:
+    build: .
+    ports:
+      - "${PORT:-8080}:8080"
+    environment:
+      PORT: 8080
+      DATABASE_PATH: /data/munipay.db
+      DATA_DIR: /data
+      WEB_DIR: /app/build/web
+      AUTO_SEED: ${AUTO_SEED:-true}
+      CORS_ORIGIN: ${CORS_ORIGIN:-*}
+      PUBLIC_URL: ${PUBLIC_URL:-}
+      SESSION_DAYS: ${SESSION_DAYS:-30}
+      BCRYPT_ROUNDS: ${BCRYPT_ROUNDS:-10}
+      # Para usar PostgreSQL, descomenta DATABASE_URL en .env y arranca
+      # también el servicio postgres: docker compose --profile postgres up
+      DATABASE_URL: ${DATABASE_URL:-}
+    volumes:
+      - munipay-data:/data
+    restart: unless-stopped
+
+  postgres:
+    image: postgres:16-alpine
+    profiles: ["postgres"]
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-munipay}
+      POSTGRES_USER: ${POSTGRES_USER:-munipay}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-}
+    volumes:
+      - munipay-postgres:/var/lib/postgresql/data
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-munipay} -d ${POSTGRES_DB:-munipay}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  munipay-data:
+  munipay-postgres:

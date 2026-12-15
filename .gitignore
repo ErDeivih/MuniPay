@@ -46,20 +46,18 @@ app.*.map.json
 /android/app/profile
 /android/app/release
 
-# Firebase - Archivos privados
-.firebase/
-.firebaserc
-google-services.json
-GoogleService-Info.plist
-
-# Nota: firebase_options.dart SÍ se sube, pero ya no contiene ningún
-# proyecto: es una plantilla sin claves (la app pide la conexión al usuario).
-
 # Firma de Android: jamás al repositorio (en CI va como secreto de GitHub)
 android/key.properties
 **/*.keystore
 **/*.jks
 
-# Tests de reglas de Firebase
-test-rules/node_modules/
-*-debug.log
+# Servidor autoalojado: dependencias, base local, fotos y secretos
+node_modules/
+server/node_modules/
+/data/
+.env
+.env.*
+!.env.example
+*.log
+test-results/
+playwright-report/
