@@ -52,10 +52,10 @@ class Logger {
     }
   }
   
-  /// Log de operaciones Firebase
-  static void firebase(String message, [String? operation]) {
+  /// Log de operaciones de red/servidor
+  static void server(String message, [String? operation]) {
     if (_enableDebugLogs) {
-      debugPrint('🔥 [FIREBASE${operation != null ? ':$operation' : ''}] $message');
+      debugPrint('?? [SERVER${operation != null ? ':$operation' : ''}] $message');
     }
   }
   

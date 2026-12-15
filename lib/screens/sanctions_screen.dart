@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../providers/team_provider.dart';
-import '../services/firestore_service.dart';
+import '../services/repositorio.dart';
 import '../models/models.dart';
 import '../widgets/common_widgets.dart';
 import '../utils/error_handler.dart';
@@ -13,7 +13,7 @@ class SanctionCatalogScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final teamProvider = Provider.of<TeamProvider>(context);
-    final firestoreService = FirestoreService();
+    final repo = repositorio;
 
     if (teamProvider.currentTeam == null) {
       return const Scaffold(
@@ -26,7 +26,7 @@ class SanctionCatalogScreen extends StatelessWidget {
         title: const Text('Catálogo de Sanciones'),
       ),
       body: StreamBuilder<List<Sanction>>(
-        stream: firestoreService.getTeamSanctions(teamProvider.currentTeam!.id),
+        stream: repo.getTeamSanctions(teamProvider.currentTeam!.id),
         builder: (context, snapshot) {
           if (snapshot.connectionState == ConnectionState.waiting) {
             return const LoadingWidget();
@@ -235,10 +235,10 @@ class SanctionCatalogScreen extends StatelessWidget {
               onPressed: () async {
                 if (formKey.currentState!.validate()) {
                   final teamProvider = Provider.of<TeamProvider>(context, listen: false);
-                  final firestoreService = FirestoreService();
+                  final repo = repositorio;
 
                   try {
-                    await firestoreService.createSanction(
+                    await repo.createSanction(
                       teamId: teamProvider.currentTeam!.id,
                       nombre: nombreController.text.trim(),
                       monto: double.parse(montoController.text),
@@ -325,10 +325,10 @@ class SanctionCatalogScreen extends StatelessWidget {
             TextButton(
               onPressed: () async {
                 if (formKey.currentState!.validate()) {
-                  final firestoreService = FirestoreService();
+                  final repo = repositorio;
 
                   try {
-                    await firestoreService.updateSanction(
+                    await repo.updateSanction(
                       sanctionId: sanction.id,
                       nombre: nombreController.text.trim(),
                       monto: double.parse(montoController.text),
@@ -370,9 +370,9 @@ class SanctionCatalogScreen extends StatelessWidget {
           ),
           TextButton(
             onPressed: () async {
-              final firestoreService = FirestoreService();
+              final repo = repositorio;
               try {
-                await firestoreService.deleteSanction(sanction.id);
+                await repo.deleteSanction(sanction.id);
                 if (context.mounted) {
                   Navigator.of(context).pop();
                   ErrorHandler.showSuccessSnackbar(context, 'Sanción eliminada');

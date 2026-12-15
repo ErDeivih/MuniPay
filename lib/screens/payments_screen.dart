@@ -3,7 +3,7 @@ import 'package:provider/provider.dart';
 import 'package:intl/intl.dart';
 import '../providers/team_provider.dart';
 import '../providers/auth_provider.dart';
-import '../services/firestore_service.dart';
+import '../services/repositorio.dart';
 import '../models/models.dart';
 import '../widgets/common_widgets.dart';
 import '../utils/error_handler.dart';
@@ -18,7 +18,7 @@ class PaymentsScreen extends StatefulWidget {
 }
 
 class _PaymentsScreenState extends State<PaymentsScreen> {
-  final FirestoreService _firestoreService = FirestoreService();
+  final MuniRepository _repo = repositorio;
   String? _filterJugador;
   String? _filterJugadorId;
 
@@ -65,7 +65,7 @@ class _PaymentsScreenState extends State<PaymentsScreen> {
         ],
       ),
       body: StreamBuilder<List<Payment>>(
-        stream: _firestoreService.getTeamPayments(teamProvider.currentTeam!.id),
+        stream: _repo.getTeamPayments(teamProvider.currentTeam!.id),
         builder: (context, snapshot) {
           // Manejar estados de conexión
           if (snapshot.connectionState == ConnectionState.waiting) {
@@ -261,7 +261,7 @@ class _PaymentsScreenState extends State<PaymentsScreen> {
       builder: (context) => AlertDialog(
         title: const Text('Filtrar por Jugador'),
         content: StreamBuilder<List<TeamMember>>(
-          stream: _firestoreService.getTeamMembers(teamProvider.currentTeam!.id),
+          stream: _repo.getTeamMembers(teamProvider.currentTeam!.id),
           builder: (context, memberSnapshot) {
             if (memberSnapshot.connectionState == ConnectionState.waiting) {
               return const Center(child: CircularProgressIndicator());
@@ -270,7 +270,7 @@ class _PaymentsScreenState extends State<PaymentsScreen> {
             final members = memberSnapshot.data ?? [];
             
             return StreamBuilder<List<TempPlayer>>(
-              stream: _firestoreService.getTempPlayers(teamProvider.currentTeam!.id),
+              stream: _repo.getTempPlayers(teamProvider.currentTeam!.id),
               builder: (context, tempSnapshot) {
                 
                 return SizedBox(
@@ -391,7 +391,7 @@ class _PaymentsScreenState extends State<PaymentsScreen> {
 
     if (shouldDelete == true && context.mounted) {
       try {
-        await _firestoreService.deletePayment(payment.id);
+        await _repo.deletePayment(payment.id);
 
         if (context.mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
@@ -425,7 +425,7 @@ class RegisterPaymentScreen extends StatefulWidget {
 class _RegisterPaymentScreenState extends State<RegisterPaymentScreen> {
   final _formKey = GlobalKey<FormState>();
   final _montoController = TextEditingController();
-  final FirestoreService _firestoreService = FirestoreService();
+  final MuniRepository _repo = repositorio;
   
   String? _selectedJugadorId;
   String? _selectedTempPlayerId;
@@ -464,7 +464,7 @@ class _RegisterPaymentScreenState extends State<RegisterPaymentScreen> {
               const SizedBox(height: 8),
               // Jugadores Registrados
               StreamBuilder<List<TeamMember>>(
-                stream: _firestoreService.getTeamMembers(teamProvider.currentTeam!.id),
+                stream: _repo.getTeamMembers(teamProvider.currentTeam!.id),
                 builder: (context, memberSnapshot) {
                   if (memberSnapshot.connectionState == ConnectionState.waiting) {
                     return const Center(child: CircularProgressIndicator());
@@ -474,7 +474,7 @@ class _RegisterPaymentScreenState extends State<RegisterPaymentScreen> {
                   
                   // Jugadores Temporales
                   return StreamBuilder<List<TempPlayer>>(
-                    stream: _firestoreService.getTempPlayers(teamProvider.currentTeam!.id),
+                    stream: _repo.getTempPlayers(teamProvider.currentTeam!.id),
                     builder: (context, tempSnapshot) {
                       if (tempSnapshot.connectionState == ConnectionState.waiting) {
                         return const Center(child: CircularProgressIndicator());
@@ -546,7 +546,7 @@ class _RegisterPaymentScreenState extends State<RegisterPaymentScreen> {
                               _selectedFineId = null;
                             });
                             
-                            final fines = await _firestoreService
+                            final fines = await _repo
                                 .getPlayerFines(teamProvider.currentTeam!.id, userId)
                                 .first;
                             setState(() {
@@ -561,7 +561,7 @@ class _RegisterPaymentScreenState extends State<RegisterPaymentScreen> {
                             });
                             
                             // Obtener multas del jugador temporal
-                            final allFines = await _firestoreService
+                            final allFines = await _repo
                                 .getTeamFines(teamProvider.currentTeam!.id)
                                 .first;
                             setState(() {
@@ -683,7 +683,7 @@ class _RegisterPaymentScreenState extends State<RegisterPaymentScreen> {
       // Determinar si es jugador registrado o temporal
       if (_selectedJugadorId != null) {
         // Jugador registrado
-        final members = await _firestoreService
+        final members = await _repo
             .getTeamMembers(teamProvider.currentTeam!.id)
             .first;
         
@@ -695,7 +695,7 @@ class _RegisterPaymentScreenState extends State<RegisterPaymentScreen> {
         jugadorName = selectedMember.userName;
       } else if (_selectedTempPlayerId != null) {
         // Jugador temporal
-        final tempPlayers = await _firestoreService
+        final tempPlayers = await _repo
             .getTempPlayers(teamProvider.currentTeam!.id)
             .first;
         
@@ -709,7 +709,7 @@ class _RegisterPaymentScreenState extends State<RegisterPaymentScreen> {
         throw Exception('No se seleccionó ningún jugador');
       }
 
-      await _firestoreService.registerPayment(
+      await _repo.registerPayment(
         fineId: _selectedFineId!,
         teamId: teamProvider.currentTeam!.id,
         jugadorId: jugadorId,

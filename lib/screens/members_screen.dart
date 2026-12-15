@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../providers/team_provider.dart';
-import '../services/firestore_service.dart';
+import '../services/repositorio.dart';
 import '../models/models.dart';
 import '../widgets/common_widgets.dart';
 import '../widgets/user_photo_avatar.dart';
@@ -13,7 +13,7 @@ class TeamMembersScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // final firestoreService = FirestoreService(); // Removed unused variable
+    // final repo = repositorio; // Removed unused variable
     final teamProvider = Provider.of<TeamProvider>(context);
 
     if (teamProvider.currentTeam == null) {
@@ -53,11 +53,11 @@ class _RegisteredMembersTab extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final firestoreService = FirestoreService();
+    final repo = repositorio;
     final teamProvider = Provider.of<TeamProvider>(context);
 
     return StreamBuilder<List<TeamMember>>(
-      stream: firestoreService.getTeamMembers(teamId),
+      stream: repo.getTeamMembers(teamId),
       builder: (context, snapshot) {
         if (snapshot.connectionState == ConnectionState.waiting) {
           return const LoadingWidget();
@@ -427,11 +427,11 @@ class _TempPlayersTab extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final firestoreService = FirestoreService();
+    final repo = repositorio;
     final teamProvider = Provider.of<TeamProvider>(context);
 
     return StreamBuilder<List<TempPlayer>>(
-      stream: firestoreService.getTempPlayers(teamId),
+      stream: repo.getTempPlayers(teamId),
       builder: (context, snapshot) {
         if (snapshot.connectionState == ConnectionState.waiting) {
           return const LoadingWidget();
@@ -547,7 +547,7 @@ class _TempPlayersTab extends StatelessWidget {
   }
 
   void _showLinkPlayerDialog(BuildContext context, TempPlayer player) {
-    final firestoreService = FirestoreService();
+    final repo = repositorio;
     
     showDialog<TeamMember?>(
       context: context,
@@ -565,7 +565,7 @@ class _TempPlayersTab extends StatelessWidget {
               ),
               const SizedBox(height: 16),
               StreamBuilder<List<TeamMember>>(
-                stream: firestoreService.getTeamMembers(teamId),
+                stream: repo.getTeamMembers(teamId),
                 builder: (context, snapshot) {
                   if (snapshot.connectionState == ConnectionState.waiting) {
                     return const Center(child: CircularProgressIndicator());
@@ -706,11 +706,11 @@ class _TempPlayersTab extends StatelessWidget {
       Logger.team('Iniciando vinculación - TempPlayer: ${tempPlayer.id}, RegisteredUser: ${registeredUser.userId}');
       
       try {
-        final firestoreService = FirestoreService();
+        final repo = repositorio;
         
         Logger.debug('Llamando a linkTempPlayerToUser', 'TEAM');
         
-        await firestoreService.linkTempPlayerToUser(
+        await repo.linkTempPlayerToUser(
           tempPlayerId: tempPlayer.id,
           userId: registeredUser.userId,
           userName: registeredUser.userName,
@@ -780,9 +780,9 @@ class _TempPlayersTab extends StatelessWidget {
           TextButton(
             onPressed: () async {
               if (formKey.currentState!.validate()) {
-                final firestoreService = FirestoreService();
+                final repo = repositorio;
                 try {
-                  await firestoreService.createTempPlayer(
+                  await repo.createTempPlayer(
                     teamId: teamId,
                     nombre: nombreController.text.trim(),
                     apellido: apellidoController.text.trim(),
@@ -857,9 +857,9 @@ class _TempPlayersTab extends StatelessWidget {
           ),
           TextButton(
             onPressed: () async {
-              final firestoreService = FirestoreService();
+              final repo = repositorio;
               try {
-                await firestoreService.deleteTempPlayer(player.id);
+                await repo.deleteTempPlayer(player.id);
                 if (context.mounted) {
                   Navigator.of(context).pop();
                   ScaffoldMessenger.of(context).showSnackBar(

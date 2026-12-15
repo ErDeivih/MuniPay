@@ -19,7 +19,7 @@ class _AuthScreenState extends State<AuthScreen> {
   final _nombreController = TextEditingController();
   final _apellidoController = TextEditingController();
   final _usuarioController = TextEditingController();
-  
+
   bool _isLogin = true;
   bool _isLoading = false;
   bool _obscurePassword = true;
@@ -36,33 +36,24 @@ class _AuthScreenState extends State<AuthScreen> {
 
   Future<void> _submit() async {
     if (!_formKey.currentState!.validate()) return;
-
     setState(() => _isLoading = true);
 
     try {
       final authProvider = Provider.of<AuthProvider>(context, listen: false);
-
       if (_isLogin) {
         await authProvider.signIn(
           email: _emailController.text.trim(),
           password: _passwordController.text,
         );
       } else {
-        // REGISTRO: sin consultar antes si el correo existe (eso permitiría
-        // enumerar cuentas registradas). Si el correo ya tiene cuenta,
-        // Firebase responde en el registro y se muestra el error genérico.
-        final email = _emailController.text.trim();
         await authProvider.signUp(
-          email: email,
+          email: _emailController.text.trim(),
           password: _passwordController.text,
           nombre: _nombreController.text.trim(),
           apellido: _apellidoController.text.trim(),
-          usuario: _usuarioController.text.trim().isEmpty 
-              ? null 
-              : _usuarioController.text.trim(),
+          usuario: _usuarioController.text.trim().isEmpty ? null : _usuarioController.text.trim(),
         );
       }
-
       if (mounted) {
         Navigator.of(context).pushReplacement(
           MaterialPageRoute(builder: (_) => const TeamSelectionScreen()),
@@ -71,42 +62,13 @@ class _AuthScreenState extends State<AuthScreen> {
     } catch (e) {
       if (mounted) {
         ErrorHandler.handleError(
-          context, 
+          context,
           e,
           customMessage: _isLogin ? 'Error al iniciar sesión' : 'Error al registrarse',
         );
       }
     } finally {
-      if (mounted) {
-        setState(() => _isLoading = false);
-      }
-    }
-  }
-
-  Future<void> _signInWithGoogle() async {
-    setState(() => _isLoading = true);
-
-    try {
-      final authProvider = Provider.of<AuthProvider>(context, listen: false);
-      await authProvider.signInWithGoogle();
-
-      if (mounted) {
-        Navigator.of(context).pushReplacement(
-          MaterialPageRoute(builder: (_) => const TeamSelectionScreen()),
-        );
-      }
-    } catch (e) {
-      if (mounted) {
-        ErrorHandler.handleError(
-          context, 
-          e,
-          customMessage: 'Error al iniciar sesión con Google',
-        );
-      }
-    } finally {
-      if (mounted) {
-        setState(() => _isLoading = false);
-      }
+      if (mounted) setState(() => _isLoading = false);
     }
   }
 
@@ -141,16 +103,19 @@ class _AuthScreenState extends State<AuthScreen> {
                           fontWeight: FontWeight.bold,
                         ),
                   ),
-                  const SizedBox(height: 48),
-                  
+                  const SizedBox(height: 8),
+                  Text(
+                    'Instalación autoalojada',
+                    textAlign: TextAlign.center,
+                    style: Theme.of(context).textTheme.bodySmall?.copyWith(color: Colors.grey),
+                  ),
+                  const SizedBox(height: 32),
                   if (!_isLogin) ...[
                     CustomTextField(
                       label: 'Nombre',
                       controller: _nombreController,
                       validator: (value) {
-                        if (value == null || value.isEmpty) {
-                          return 'Por favor ingresa tu nombre';
-                        }
+                        if (value == null || value.isEmpty) return 'Por favor ingresa tu nombre';
                         return null;
                       },
                     ),
@@ -159,9 +124,7 @@ class _AuthScreenState extends State<AuthScreen> {
                       label: 'Apellido',
                       controller: _apellidoController,
                       validator: (value) {
-                        if (value == null || value.isEmpty) {
-                          return 'Por favor ingresa tu apellido';
-                        }
+                        if (value == null || value.isEmpty) return 'Por favor ingresa tu apellido';
                         return null;
                       },
                     ),
@@ -172,107 +135,52 @@ class _AuthScreenState extends State<AuthScreen> {
                     ),
                     const SizedBox(height: 16),
                   ],
-                  
                   CustomTextField(
                     label: 'Email',
                     controller: _emailController,
                     keyboardType: TextInputType.emailAddress,
                     validator: (value) {
-                      if (value == null || value.isEmpty) {
-                        return 'Por favor ingresa tu email';
-                      }
-                      if (!value.contains('@')) {
-                        return 'Por favor ingresa un email válido';
-                      }
+                      if (value == null || value.isEmpty) return 'Por favor ingresa tu email';
+                      if (!value.contains('@') || !value.contains('.')) return 'Por favor ingresa un email válido';
                       return null;
                     },
                   ),
                   const SizedBox(height: 16),
-                  
                   CustomTextField(
                     label: 'Contraseña',
                     controller: _passwordController,
                     obscureText: _obscurePassword,
                     validator: (value) {
-                      if (value == null || value.isEmpty) {
-                        return 'Por favor ingresa tu contraseña';
-                      }
+                      if (value == null || value.isEmpty) return 'Por favor ingresa tu contraseña';
                       if (!_isLogin && value.length < 6) {
                         return 'La contraseña debe tener al menos 6 caracteres';
                       }
                       return null;
                     },
                     suffixIcon: IconButton(
-                      icon: Icon(
-                        _obscurePassword ? Icons.visibility : Icons.visibility_off,
-                      ),
-                      onPressed: () {
-                        setState(() => _obscurePassword = !_obscurePassword);
-                      },
+                      icon: Icon(_obscurePassword ? Icons.visibility : Icons.visibility_off),
+                      onPressed: () => setState(() => _obscurePassword = !_obscurePassword),
                     ),
                   ),
                   const SizedBox(height: 24),
-                  
                   CustomButton(
                     text: _isLogin ? 'Iniciar Sesión' : 'Registrarse',
                     onPressed: _submit,
                     isLoading: _isLoading,
                   ),
                   const SizedBox(height: 16),
-                  
-                  // Divider con "O"
-                  Row(
-                    children: [
-                      const Expanded(child: Divider()),
-                      Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 16),
-                        child: Text(
-                          'O',
-                          style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                            color: Colors.grey,
-                          ),
-                        ),
-                      ),
-                      const Expanded(child: Divider()),
-                    ],
-                  ),
-                  const SizedBox(height: 16),
-                  
-                  // Botón de Google Sign-In
-                  OutlinedButton.icon(
-                    onPressed: _isLoading ? null : _signInWithGoogle,
-                    icon: Image.asset(
-                      'assets/google_logo.png',
-                      height: 24,
-                      errorBuilder: (context, error, stackTrace) => const Icon(Icons.login),
-                    ),
-                    label: Text(_isLogin ? 'Continuar con Google' : 'Registrarse con Google'),
-                    style: OutlinedButton.styleFrom(
-                      padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 24),
-                      side: BorderSide(color: Colors.grey.shade300),
-                    ),
-                  ),
-                  const SizedBox(height: 16),
-                  
                   TextButton(
-                    onPressed: () {
-                      setState(() => _isLogin = !_isLogin);
-                    },
+                    onPressed: () => setState(() => _isLogin = !_isLogin),
                     child: Text(
-                      _isLogin
-                          ? '¿No tienes cuenta? Regístrate'
-                          : '¿Ya tienes cuenta? Inicia sesión',
+                      _isLogin ? '¿No tienes cuenta? Regístrate' : '¿Ya tienes cuenta? Inicia sesión',
                     ),
                   ),
-                  
                   if (_isLogin) ...[
                     const SizedBox(height: 8),
                     TextButton(
                       onPressed: () {
                         Navigator.of(context).push(
-                          MaterialPageRoute(
-                            builder: (_) => const ResetPasswordScreen(),
-                          ),
+                          MaterialPageRoute(builder: (_) => const ResetPasswordScreen()),
                         );
                       },
                       child: const Text('¿Olvidaste tu contraseña?'),
@@ -288,97 +196,36 @@ class _AuthScreenState extends State<AuthScreen> {
   }
 }
 
-class ResetPasswordScreen extends StatefulWidget {
+class ResetPasswordScreen extends StatelessWidget {
   const ResetPasswordScreen({super.key});
-
-  @override
-  State<ResetPasswordScreen> createState() => _ResetPasswordScreenState();
-}
-
-class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
-  final _formKey = GlobalKey<FormState>();
-  final _emailController = TextEditingController();
-  bool _isLoading = false;
-
-  @override
-  void dispose() {
-    _emailController.dispose();
-    super.dispose();
-  }
-
-  Future<void> _submit() async {
-    if (!_formKey.currentState!.validate()) return;
-
-    setState(() => _isLoading = true);
-
-    try {
-      final authProvider = Provider.of<AuthProvider>(context, listen: false);
-      await authProvider.resetPassword(_emailController.text.trim());
-
-      if (mounted) {
-        ErrorHandler.showSuccessSnackbar(
-          context,
-          'Email de recuperación enviado. Revisa tu bandeja de entrada.',
-        );
-        Navigator.of(context).pop();
-      }
-    } catch (e) {
-      if (mounted) {
-        ErrorHandler.handleError(
-          context,
-          e,
-          customMessage: 'Error al enviar email de recuperación',
-        );
-      }
-    } finally {
-      if (mounted) {
-        setState(() => _isLoading = false);
-      }
-    }
-  }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Recuperar Contraseña'),
-      ),
+      appBar: AppBar(title: const Text('Recuperar Contraseña')),
       body: Padding(
         padding: const EdgeInsets.all(24),
-        child: Form(
-          key: _formKey,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Text(
-                'Ingresa tu email y te enviaremos un enlace para restablecer tu contraseña.',
-                style: Theme.of(context).textTheme.bodyLarge,
-              ),
-              const SizedBox(height: 24),
-              
-              CustomTextField(
-                label: 'Email',
-                controller: _emailController,
-                keyboardType: TextInputType.emailAddress,
-                validator: (value) {
-                  if (value == null || value.isEmpty) {
-                    return 'Por favor ingresa tu email';
-                  }
-                  if (!value.contains('@')) {
-                    return 'Por favor ingresa un email válido';
-                  }
-                  return null;
-                },
-              ),
-              const SizedBox(height: 24),
-              
-              CustomButton(
-                text: 'Enviar Email',
-                onPressed: _submit,
-                isLoading: _isLoading,
-              ),
-            ],
-          ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const Icon(Icons.info_outline, size: 64, color: Colors.blue),
+            const SizedBox(height: 16),
+            Text(
+              'Esta instalación de MuniPay no envía correos electrónicos.',
+              style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
+            ),
+            const SizedBox(height: 12),
+            const Text(
+              'Si no recuerdas tu contraseña, pide a quien administra el servidor que la restablezca. '
+              'En el servidor se puede ejecutar:\n\n'
+              'npm run reset-password -- tu@correo.com NuevaContraseña',
+            ),
+            const SizedBox(height: 24),
+            ElevatedButton(
+              onPressed: () => Navigator.of(context).pop(),
+              child: const Text('Volver'),
+            ),
+          ],
         ),
       ),
     );

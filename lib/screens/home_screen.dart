@@ -3,7 +3,7 @@ import 'package:provider/provider.dart';
 import 'package:intl/intl.dart';
 import '../providers/auth_provider.dart';
 import '../providers/team_provider.dart';
-import '../services/firestore_service.dart';
+import '../services/repositorio.dart';
 import '../models/models.dart';
 import '../widgets/common_widgets.dart';
 import '../widgets/team_photo_avatar.dart';
@@ -135,14 +135,14 @@ class DashboardScreen extends StatelessWidget {
 
   void _showTeamInfo(BuildContext context, Team team) {
     final teamProvider = Provider.of<TeamProvider>(context, listen: false);
-    final firestoreService = FirestoreService();
+    final repo = repositorio;
     
     showDialog(
       context: context,
       builder: (context) => AlertDialog(
         title: const Text('Información del Equipo'),
         content: StreamBuilder<List<TempPlayer>>(
-          stream: firestoreService.getTempPlayers(team.id),
+          stream: repo.getTempPlayers(team.id),
           builder: (context, snapshot) {
             final tempPlayers = snapshot.data ?? [];
             final admins = teamProvider.teamMembers.where((m) => m.rol == 'admin').length;
@@ -186,14 +186,14 @@ class DashboardScreen extends StatelessWidget {
 class AdminDashboard extends StatelessWidget {
   final String teamId;
   final String userId;
-  final FirestoreService _firestoreService = FirestoreService();
+  final MuniRepository _repo = repositorio;
 
   AdminDashboard({super.key, required this.teamId, required this.userId});
 
   @override
   Widget build(BuildContext context) {
     return FutureBuilder<Map<String, double>>(
-      future: _firestoreService.getTeamStats(teamId),
+      future: _repo.getTeamStats(teamId),
       builder: (context, teamSnapshot) {
         if (teamSnapshot.connectionState == ConnectionState.waiting) {
           return const LoadingWidget();
@@ -203,7 +203,7 @@ class AdminDashboard extends StatelessWidget {
         final totalPendienteEquipo = teamStats['totalPendiente'] ?? 0;
 
         return FutureBuilder<Map<String, double>>(
-          future: _firestoreService.getTeamFinancialStats(teamId),
+          future: _repo.getTeamFinancialStats(teamId),
           builder: (context, financialSnapshot) {
             final financialStats = financialSnapshot.data ?? {};
             final totalRecaudado = financialStats['recaudado'] ?? 0;
@@ -211,7 +211,7 @@ class AdminDashboard extends StatelessWidget {
             final disponible = financialStats['disponible'] ?? 0;
 
             return FutureBuilder<Map<String, double>>(
-              future: _firestoreService.getPlayerStats(teamId, userId),
+              future: _repo.getPlayerStats(teamId, userId),
               builder: (context, playerSnapshot) {
                 final playerStats = playerSnapshot.data ?? {};
                 final miPagado = playerStats['totalPagado'] ?? 0;
@@ -418,7 +418,7 @@ class PlayerDashboard extends StatefulWidget {
 }
 
 class _PlayerDashboardState extends State<PlayerDashboard> {
-  final FirestoreService _firestoreService = FirestoreService();
+  final MuniRepository _repo = repositorio;
   late Future<List<Map<String, double>>> _statsFuture;
 
   @override
@@ -429,9 +429,9 @@ class _PlayerDashboardState extends State<PlayerDashboard> {
 
   void _loadStats() {
     _statsFuture = Future.wait([
-      _firestoreService.getTeamStats(widget.teamId),
-      _firestoreService.getTeamFinancialStats(widget.teamId),
-      _firestoreService.getPlayerStats(widget.teamId, widget.userId),
+      _repo.getTeamStats(widget.teamId),
+      _repo.getTeamFinancialStats(widget.teamId),
+      _repo.getPlayerStats(widget.teamId, widget.userId),
     ]);
   }
 
@@ -595,7 +595,7 @@ class _PlayerDashboardState extends State<PlayerDashboard> {
                   const SizedBox(height: 16),
                   
                   StreamBuilder<List<Fine>>(
-                    stream: _firestoreService.getPlayerFines(widget.teamId, widget.userId),
+                    stream: _repo.getPlayerFines(widget.teamId, widget.userId),
                     builder: (context, snapshot) {
                       if (snapshot.connectionState == ConnectionState.waiting) {
                         return const Center(

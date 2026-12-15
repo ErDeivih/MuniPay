@@ -5,9 +5,8 @@ import 'package:munipay/utils/constants.dart';
 import 'package:munipay/utils/validators.dart';
 import 'package:munipay/widgets/common_widgets.dart';
 
-// Pruebas que no necesitan Firebase: validadores, modelos y widgets comunes.
-// Las reglas de seguridad de Firestore/Storage se prueban aparte con el
-// emulador: ver test-rules/.
+// Pruebas de validadores, modelos y widgets comunes.
+// Las pruebas de la API local están en server/test/api.test.js.
 void main() {
   group('Validators', () {
     test('correo', () {
@@ -57,7 +56,7 @@ void main() {
       expect(build('admin').isAdmin, isTrue);
       expect(build('jugador').isAdmin, isFalse);
       expect(build('jugador').isActive, isTrue);
-      expect(build('admin').toFirestore()['rol'], 'admin');
+      expect(build('admin').toMap()['rol'], 'admin');
     });
   });
 

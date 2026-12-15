@@ -3,11 +3,10 @@ import 'package:provider/provider.dart';
 import 'package:image_picker/image_picker.dart';
 import '../providers/auth_provider.dart';
 import '../providers/team_provider.dart';
-import '../services/firestore_service.dart';
+import '../services/repositorio.dart';
 import '../services/backup_service.dart';
 import '../services/team_photo_service.dart';
 import '../services/route_service.dart';
-import '../services/firebase_config_service.dart';
 // import '../widgets/common_widgets.dart'; // Removed unused import
 import '../widgets/team_photo_avatar.dart';
 import '../widgets/user_photo_avatar.dart';
@@ -18,7 +17,6 @@ import '../utils/logger.dart';
 import 'team_selection_screen.dart';
 import 'sanctions_screen.dart';
 import 'members_screen.dart';
-import 'firebase_setup_screen.dart';
 
 class SettingsScreen extends StatelessWidget {
   const SettingsScreen({super.key});
@@ -90,16 +88,10 @@ class SettingsScreen extends StatelessWidget {
           ),
           const SizedBox(height: 16),
           
-          // FOTOS DESHABILITADAS: Región Firebase no permite Storage gratuito
-          // Para habilitar, descomentar las siguientes líneas:
-          /*
           if (teamProvider.isAdmin && teamProvider.currentTeam != null) ...[
             _TeamPhotoSection(team: teamProvider.currentTeam!),
             const SizedBox(height: 16),
           ],
-          */
-
-          const _FirebaseConnectionSection(),
 
           _SettingsSection(
             title: 'Equipo',
@@ -146,11 +138,6 @@ class SettingsScreen extends StatelessWidget {
           _SettingsSection(
             title: 'Cuenta',
             items: [
-              _SettingsItem(                icon: Icons.link,
-                title: 'Métodos de Inicio de Sesión',
-                subtitle: _getLinkedProvidersText(authProvider),
-                onTap: () => _showLinkAccountDialog(context, authProvider),
-              ),
               _SettingsItem(                icon: Icons.exit_to_app,
                 title: 'Abandonar Equipo',
                 onTap: () => _showLeaveTeamDialog(context),
@@ -211,7 +198,6 @@ class SettingsScreen extends StatelessWidget {
   void _showEditProfileDialog(BuildContext context) {
     final authProvider = Provider.of<AuthProvider>(context, listen: false);
     final teamProvider = Provider.of<TeamProvider>(context, listen: false);
-    final firestoreService = FirestoreService();
     final userProfile = authProvider.userProfile;
 
     if (userProfile == null) return;
@@ -278,18 +264,10 @@ class SettingsScreen extends StatelessWidget {
               }
 
               try {
-                // 1. Actualizar perfil en users collection
                 await authProvider.updateProfile(
                   nombre: nombre,
                   apellido: apellido,
                   usuario: usuario.isEmpty ? null : usuario,
-                );
-
-                // 2. Actualizar userName en TODOS los teamMembers del usuario
-                final newUserName = '$nombre $apellido';
-                await firestoreService.updateUserNameInAllTeams(
-                  userId: userProfile.id,
-                  newUserName: newUserName,
                 );
 
                 if (context.mounted) {
@@ -326,14 +304,14 @@ class SettingsScreen extends StatelessWidget {
 
     if (userProfile == null || currentTeam == null) return;
 
-    final firestoreService = FirestoreService();
+    final repo = repositorio;
     
     // Verificar si el usuario tiene multas pendientes
-    final stats = await firestoreService.getPlayerStats(
+    final stats = await repo.getPlayerStats(
       currentTeam.id,
       userProfile.id,
     );
-    final hasPendingFines = (stats['totalDebt'] ?? 0) > 0;
+    final hasPendingFines = (stats['totalPendiente'] ?? 0) > 0;
 
     // Verificar si es admin y cuántos admins hay
     final isUserAdmin = teamProvider.isAdmin;
@@ -341,16 +319,7 @@ class SettingsScreen extends StatelessWidget {
     List<TeamMember> nonAdminMembers = [];
     
     if (isUserAdmin) {
-      // Obtener todos los miembros activos del equipo
-      final membersSnapshot = await firestoreService.db
-          .collection('teamMembers')
-          .where('teamId', isEqualTo: currentTeam.id)
-          .where('estado', isEqualTo: 'activo')
-          .get();
-      
-      final allMembers = membersSnapshot.docs
-          .map((doc) => TeamMember.fromFirestore(doc))
-          .toList();
+      final allMembers = await repo.getTeamMembersOnce(currentTeam.id);
       
       // Contar admins y obtener no-admins
       for (var member in allMembers) {
@@ -555,10 +524,10 @@ class SettingsScreen extends StatelessWidget {
           ),
         );
 
-        final firestoreService = FirestoreService();
+        final repo = repositorio;
         
         // Promover al nuevo admin
-        await firestoreService.updateMemberRole(
+        await repo.updateMemberRole(
           teamId: currentTeam.id,
           userId: selectedMember.userId,
           newRole: 'admin',
@@ -660,8 +629,8 @@ class SettingsScreen extends StatelessWidget {
         ),
       );
 
-      final firestoreService = FirestoreService();
-      await firestoreService.leaveTeam(
+      final repo = repositorio;
+      await repo.leaveTeam(
         teamId: teamId,
         userId: userId,
         userName: userName,
@@ -686,18 +655,14 @@ class SettingsScreen extends StatelessWidget {
   
   void _showInvitationCodeDialog(BuildContext context) {
     final teamProvider = Provider.of<TeamProvider>(context, listen: false);
-    final firestoreService = FirestoreService();
+    final repo = repositorio;
 
     if (teamProvider.currentTeam == null) return;
 
     showDialog(
       context: context,
       builder: (context) => StreamBuilder<Team?>(
-        stream: firestoreService.db
-            .collection('teams')
-            .doc(teamProvider.currentTeam!.id)
-            .snapshots()
-            .map((doc) => doc.exists ? Team.fromFirestore(doc) : null),
+        stream: repo.getTeamStream(teamProvider.currentTeam!.id),
         builder: (context, snapshot) {
           final team = snapshot.data ?? teamProvider.currentTeam;
           
@@ -810,309 +775,6 @@ class SettingsScreen extends StatelessWidget {
     }
   }
 
-  String _getLinkedProvidersText(AuthProvider authProvider) {
-    final providers = authProvider.getLinkedProviders();
-    if (providers.isEmpty) return 'Ninguno';
-    
-    final List<String> providerNames = [];
-    for (var provider in providers) {
-      if (provider == 'google.com') {
-        providerNames.add('Google');
-      } else if (provider == 'password') {
-        providerNames.add('Email/Contraseña');
-      } else {
-        providerNames.add(provider);
-      }
-    }
-    
-    return providerNames.join(', ');
-  }
-
-  void _showLinkAccountDialog(BuildContext context, AuthProvider authProvider) {
-    final providers = authProvider.getLinkedProviders();
-    final hasGoogle = providers.contains('google.com');
-    final hasPassword = providers.contains('password');
-
-    showDialog(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Métodos de Inicio de Sesión'),
-        content: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const Text(
-                'Vincula múltiples métodos para acceder a tu cuenta:',
-                style: TextStyle(fontWeight: FontWeight.bold),
-              ),
-              const SizedBox(height: 16),
-              
-              // Google
-              ListTile(
-                leading: Icon(
-                  hasGoogle ? Icons.check_circle : Icons.circle_outlined,
-                  color: hasGoogle ? Colors.green : Colors.grey,
-                ),
-                title: const Text('Google'),
-                trailing: hasGoogle
-                    ? IconButton(
-                        icon: const Icon(Icons.link_off, color: Colors.red),
-                        onPressed: () => _confirmUnlink(ctx, authProvider, 'google.com', 'Google'),
-                      )
-                    : ElevatedButton(
-                        onPressed: () => _linkGoogle(ctx, authProvider),
-                        child: const Text('Vincular'),
-                      ),
-              ),
-              
-              // Email/Password
-              ListTile(
-                leading: Icon(
-                  hasPassword ? Icons.check_circle : Icons.circle_outlined,
-                  color: hasPassword ? Colors.green : Colors.grey,
-                ),
-                title: const Text('Email/Contraseña'),
-                trailing: hasPassword
-                    ? IconButton(
-                        icon: const Icon(Icons.link_off, color: Colors.red),
-                        onPressed: () => _confirmUnlink(ctx, authProvider, 'password', 'Email/Contraseña'),
-                      )
-                    : ElevatedButton(
-                        onPressed: () => _linkEmailPassword(ctx, authProvider),
-                        child: const Text('Vincular'),
-                      ),
-              ),
-              
-              if (providers.length > 1) ...[
-                const SizedBox(height: 16),
-                const Text(
-                  '✅ Puedes iniciar sesión con cualquiera de los métodos vinculados',
-                  style: TextStyle(fontSize: 12, color: Colors.green),
-                ),
-              ],
-            ],
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: const Text('Cerrar'),
-          ),
-        ],
-      ),
-    );
-  }
-
-  void _linkGoogle(BuildContext dialogContext, AuthProvider authProvider) async {
-    Navigator.pop(dialogContext); // Cerrar diálogo actual
-    
-    try {
-      await authProvider.linkGoogleAccount();
-      
-      if (dialogContext.mounted) {
-        ScaffoldMessenger.of(dialogContext).showSnackBar(
-          const SnackBar(
-            content: Text('✅ Google vinculado exitosamente'),
-            backgroundColor: Colors.green,
-          ),
-        );
-        
-        // Reabrir modal con estado actualizado
-        await Future.delayed(const Duration(milliseconds: 500));
-        if (dialogContext.mounted) {
-          _showLinkAccountDialog(dialogContext, authProvider);
-        }
-      }
-    } catch (e) {
-      if (dialogContext.mounted) {
-        ErrorHandler.handleError(
-          dialogContext,
-          e,
-          customMessage: 'Error vinculando Google',
-        );
-      }
-    }
-  }
-
-  void _linkEmailPassword(BuildContext dialogContext, AuthProvider authProvider) async {
-    final passwordController = TextEditingController();
-    final confirmPasswordController = TextEditingController();
-    final formKey = GlobalKey<FormState>();
-    
-    // Obtener email actual del usuario autenticado
-    final currentEmail = authProvider.user?.email ?? '';
-
-    final result = await showDialog<String>(
-      context: dialogContext,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Vincular Email/Contraseña'),
-        content: Form(
-          key: formKey,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                'Email de la cuenta:',
-                style: TextStyle(
-                  fontSize: 12,
-                  color: Colors.grey[600],
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-              const SizedBox(height: 4),
-              Text(
-                currentEmail,
-                style: const TextStyle(
-                  fontSize: 16,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-              const SizedBox(height: 16),
-              const Text(
-                'Crea una contraseña para poder iniciar sesión también con Email/Contraseña:',
-                style: TextStyle(fontSize: 13),
-              ),
-              const SizedBox(height: 16),
-              TextFormField(
-                controller: passwordController,
-                decoration: const InputDecoration(
-                  labelText: 'Contraseña',
-                  border: OutlineInputBorder(),
-                  helperText: 'Mínimo 6 caracteres',
-                ),
-                obscureText: true,
-                validator: (value) {
-                  if (value == null || value.isEmpty) return 'Ingresa una contraseña';
-                  if (value.length < 6) return 'Mínimo 6 caracteres';
-                  return null;
-                },
-              ),
-              const SizedBox(height: 16),
-              TextFormField(
-                controller: confirmPasswordController,
-                decoration: const InputDecoration(
-                  labelText: 'Confirmar contraseña',
-                  border: OutlineInputBorder(),
-                ),
-                obscureText: true,
-                validator: (value) {
-                  if (value == null || value.isEmpty) return 'Confirma tu contraseña';
-                  if (value != passwordController.text) return 'Las contraseñas no coinciden';
-                  return null;
-                },
-              ),
-            ],
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: const Text('Cancelar'),
-          ),
-          ElevatedButton(
-            onPressed: () {
-              if (formKey.currentState!.validate()) {
-                Navigator.pop(ctx, passwordController.text);
-              }
-            },
-            child: const Text('Vincular'),
-          ),
-        ],
-      ),
-    );
-
-    if (result != null && dialogContext.mounted) {
-      try {
-        await authProvider.linkEmailPassword(currentEmail, result);
-        
-        if (dialogContext.mounted) {
-          ScaffoldMessenger.of(dialogContext).showSnackBar(
-            const SnackBar(
-              content: Text('✅ Email/Contraseña vinculado exitosamente'),
-              backgroundColor: Colors.green,
-            ),
-          );
-          
-          // Reabrir modal con estado actualizado
-          await Future.delayed(const Duration(milliseconds: 500));
-          if (dialogContext.mounted) {
-            _showLinkAccountDialog(dialogContext, authProvider);
-          }
-        }
-      } catch (e) {
-        if (dialogContext.mounted) {
-          ErrorHandler.handleError(
-            dialogContext,
-            e,
-            customMessage: 'Error vinculando Email/Contraseña',
-          );
-        }
-      }
-    }
-  }
-
-  void _confirmUnlink(BuildContext dialogContext, AuthProvider authProvider, String providerId, String providerName) async {
-    final confirm = await showDialog<bool>(
-      context: dialogContext,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Desvincular método'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text('¿Desvincular $providerName?'),
-            const SizedBox(height: 16),
-            const Text(
-              'Debes mantener al menos un método de inicio de sesión.',
-              style: TextStyle(fontSize: 12, color: Colors.orange),
-            ),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('Cancelar'),
-          ),
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, true),
-            style: TextButton.styleFrom(foregroundColor: Colors.red),
-            child: const Text('Desvincular'),
-          ),
-        ],
-      ),
-    );
-
-    if (confirm == true && dialogContext.mounted) {
-      try {
-        await authProvider.unlinkProvider(providerId);
-        
-        if (dialogContext.mounted) {
-          Navigator.pop(dialogContext); // Cerrar diálogo de confirmación
-          ScaffoldMessenger.of(dialogContext).showSnackBar(
-            SnackBar(
-              content: Text('✅ $providerName desvinculado'),
-              backgroundColor: Colors.green,
-            ),
-          );
-          
-          // Reabrir modal con estado actualizado
-          await Future.delayed(const Duration(milliseconds: 500));
-          if (dialogContext.mounted) {
-            _showLinkAccountDialog(dialogContext, authProvider);
-          }
-        }
-      } catch (e) {
-        if (dialogContext.mounted) {
-          ErrorHandler.handleError(
-            dialogContext,
-            e,
-            customMessage: 'Error desvinculando $providerName',
-          );
-        }
-      }
-    }
-  }
 }
 
 class _SettingsSection extends StatelessWidget {
@@ -1271,22 +933,10 @@ class _TeamPhotoSectionState extends State<_TeamPhotoSection> {
       await _photoService.updateTeamPhoto(widget.team.id, image);
 
       if (mounted) {
-        // Esperar un momento para asegurar que Firestore se actualice
-        await Future.delayed(const Duration(milliseconds: 500));
-        if (!mounted) return;
-
-        // Recargar equipo para obtener nueva foto
         final teamProvider = Provider.of<TeamProvider>(context, listen: false);
-        final firestoreService = FirestoreService();
-        final updatedTeamDoc = await firestoreService.db
-            .collection('teams')
-            .doc(widget.team.id)
-            .get();
-        if (updatedTeamDoc.exists) {
-          final updatedTeam = Team.fromFirestore(updatedTeamDoc);
+        final updatedTeam = await repositorio.getTeamById(widget.team.id);
+        if (updatedTeam != null) {
           teamProvider.setCurrentTeam(updatedTeam);
-          
-          // Forzar recarga del widget
           setState(() {});
         }
 
@@ -1344,15 +994,9 @@ class _TeamPhotoSectionState extends State<_TeamPhotoSection> {
       await _photoService.deleteTeamPhoto(widget.team.id);
 
       if (mounted) {
-        // Recargar equipo
         final teamProvider = Provider.of<TeamProvider>(context, listen: false);
-        final firestoreService = FirestoreService();
-        final updatedTeamDoc = await firestoreService.db
-            .collection('teams')
-            .doc(widget.team.id)
-            .get();
-        if (updatedTeamDoc.exists) {
-          final updatedTeam = Team.fromFirestore(updatedTeamDoc);
+        final updatedTeam = await repositorio.getTeamById(widget.team.id);
+        if (updatedTeam != null) {
           teamProvider.setCurrentTeam(updatedTeam);
         }
 
@@ -1438,106 +1082,3 @@ class _TeamPhotoSectionState extends State<_TeamPhotoSection> {
 
 // Las implementaciones completas están en archivos separados
 // Ver: sanctions_screen.dart y members_screen.dart
-
-/// Sección «Conexión con Firebase»: proyecto al que está conectada esta
-/// copia de la app, con opción de cambiarlo o de borrar la conexión.
-class _FirebaseConnectionSection extends StatefulWidget {
-  const _FirebaseConnectionSection();
-
-  @override
-  State<_FirebaseConnectionSection> createState() =>
-      _FirebaseConnectionSectionState();
-}
-
-class _FirebaseConnectionSectionState extends State<_FirebaseConnectionSection> {
-  UserFirebaseConfig? _config;
-  bool _loading = true;
-
-  @override
-  void initState() {
-    super.initState();
-    _load();
-  }
-
-  Future<void> _load() async {
-    final config = await FirebaseConfigStorage.load();
-    if (!mounted) return;
-    setState(() {
-      _config = config;
-      _loading = false;
-    });
-  }
-
-  Future<void> _changeConnection() async {
-    await Navigator.of(context).push(
-      MaterialPageRoute(
-        builder: (_) => FirebaseSetupScreen(
-          firstRun: false,
-          onConfigured: (config) =>
-              FirebaseConfigService.replaceWith(config),
-        ),
-      ),
-    );
-    // Si el cambio prospera, la raíz se reconstruye sola (revisionNotifier).
-    if (mounted) await _load();
-  }
-
-  Future<void> _disconnect() async {
-    final confirmado = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Borrar la conexión'),
-        content: const Text(
-          'Este dispositivo se desconectará de tu proyecto Firebase y al '
-          'abrir la app pedirá una conexión nueva.\n\n'
-          'Se cerrará tu sesión. Tus datos NO se borran: siguen en tu '
-          'Firebase, tal como los dejaste.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(false),
-            child: const Text('Cancelar'),
-          ),
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(true),
-            style: TextButton.styleFrom(foregroundColor: Colors.red),
-            child: const Text('Borrar conexión'),
-          ),
-        ],
-      ),
-    );
-    if (confirmado != true || !mounted) return;
-    await FirebaseConfigService.disconnect();
-    // La raíz se reconstruye y vuelve a la pantalla de conexión.
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return _SettingsSection(
-      title: 'Conexión con Firebase',
-      items: [
-        _SettingsItem(
-          icon: Icons.cloud_done,
-          title: 'Proyecto conectado',
-          subtitle: _loading
-              ? 'Comprobando…'
-              : (_config?.projectId ?? 'Sin conexión guardada'),
-          onTap: () {},
-        ),
-        _SettingsItem(
-          icon: Icons.swap_horiz,
-          title: 'Cambiar conexión',
-          subtitle: 'Usar otro proyecto Firebase en este dispositivo',
-          onTap: _changeConnection,
-        ),
-        _SettingsItem(
-          icon: Icons.cloud_off,
-          title: 'Borrar conexión',
-          subtitle: 'Desconectar este dispositivo de tu proyecto',
-          onTap: _disconnect,
-          textColor: Colors.red,
-        ),
-      ],
-    );
-  }
-}

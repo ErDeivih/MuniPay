@@ -3,7 +3,7 @@ import 'package:provider/provider.dart';
 import '../models/models.dart';
 import '../providers/auth_provider.dart';
 import '../providers/team_provider.dart';
-import '../services/firestore_service.dart';
+import '../services/repositorio.dart';
 import '../utils/logger.dart';
 import 'package:intl/intl.dart';
 
@@ -15,7 +15,7 @@ class ExpensesScreen extends StatefulWidget {
 }
 
 class _ExpensesScreenState extends State<ExpensesScreen> {
-  final FirestoreService _firestoreService = FirestoreService();
+  final MuniRepository _repo = repositorio;
   final _conceptoController = TextEditingController();
   final _descripcionController = TextEditingController();
   final _montoController = TextEditingController();
@@ -50,7 +50,7 @@ class _ExpensesScreenState extends State<ExpensesScreen> {
         children: [
           // Estadísticas financieras
           FutureBuilder<Map<String, double>>(
-            future: _firestoreService.getTeamFinancialStats(currentTeam.id),
+            future: _repo.getTeamFinancialStats(currentTeam.id),
             builder: (context, snapshot) {
               if (!snapshot.hasData) {
                 return const Padding(
@@ -91,7 +91,7 @@ class _ExpensesScreenState extends State<ExpensesScreen> {
           // Lista de gastos
           Expanded(
             child: StreamBuilder<List<TeamExpense>>(
-              stream: _firestoreService.getTeamExpenses(currentTeam.id),
+              stream: _repo.getTeamExpenses(currentTeam.id),
               builder: (context, snapshot) {
                 if (snapshot.hasError) {
                   Logger.error('Error cargando gastos', error: snapshot.error, tag: 'EXPENSES');
@@ -341,7 +341,7 @@ class _ExpensesScreenState extends State<ExpensesScreen> {
     }
 
     try {
-      await _firestoreService.createExpense(
+      await _repo.createExpense(
         teamId: teamId,
         monto: monto,
         concepto: concepto,
@@ -456,7 +456,7 @@ class _ExpensesScreenState extends State<ExpensesScreen> {
     }
 
     try {
-      await _firestoreService.updateExpense(
+      await _repo.updateExpense(
         expenseId: expense.id,
         monto: monto,
         concepto: concepto,
@@ -495,7 +495,7 @@ class _ExpensesScreenState extends State<ExpensesScreen> {
           FilledButton(
             onPressed: () async {
               try {
-                await _firestoreService.deleteExpense(expense.id);
+                await _repo.deleteExpense(expense.id);
                 if (!context.mounted) return;
                 Navigator.pop(context);
                 ScaffoldMessenger.of(context).showSnackBar(

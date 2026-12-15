@@ -4,15 +4,6 @@ class AppConstants {
   static const String appName = 'MuniPay';
   static const String appVersion = '1.0.0';
   
-  // ============ COLECCIONES FIREBASE ============
-  static const String teamsCollection = 'teams';
-  static const String usersCollection = 'users';
-  static const String teamMembersCollection = 'teamMembers';
-  static const String finesCollection = 'fines';
-  static const String paymentsCollection = 'payments';
-  static const String sanctionsCollection = 'sanctions';
-  static const String tempPlayersCollection = 'tempPlayers';
-  
   // ============ VALIDACIONES ============
   static const int minPasswordLength = 6;
   static const int maxPasswordLength = 50;

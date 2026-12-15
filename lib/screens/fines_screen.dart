@@ -3,7 +3,7 @@ import 'package:provider/provider.dart';
 import 'package:intl/intl.dart';
 import '../providers/team_provider.dart';
 import '../providers/auth_provider.dart';
-import '../services/firestore_service.dart';
+import '../services/repositorio.dart';
 import '../models/models.dart';
 import '../widgets/common_widgets.dart';
 import '../utils/error_handler.dart';
@@ -17,7 +17,7 @@ class FinesScreen extends StatefulWidget {
 }
 
 class _FinesScreenState extends State<FinesScreen> {
-  final FirestoreService _firestoreService = FirestoreService();
+  final MuniRepository _repo = repositorio;
   String? _filterEstado;
   String? _filterJugador;
   String? _filterJugadorId;
@@ -83,7 +83,7 @@ class _FinesScreenState extends State<FinesScreen> {
         ],
       ),
       body: StreamBuilder<List<Fine>>(
-        stream: _firestoreService.getTeamFines(
+        stream: _repo.getTeamFines(
           teamProvider.currentTeam!.id,
           estado: _filterEstado,
         ),
@@ -390,7 +390,7 @@ class _FinesScreenState extends State<FinesScreen> {
 
     if (shouldDelete == true && context.mounted) {
       try {
-        await _firestoreService.deleteFine(fine.id, fine.teamId);
+        await _repo.deleteFine(fine.id, fine.teamId);
 
         if (context.mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
@@ -421,7 +421,7 @@ class _FinesScreenState extends State<FinesScreen> {
       builder: (context) => AlertDialog(
         title: const Text('Filtrar por Jugador'),
         content: StreamBuilder<List<TeamMember>>(
-          stream: _firestoreService.getTeamMembers(teamProvider.currentTeam!.id),
+          stream: _repo.getTeamMembers(teamProvider.currentTeam!.id),
           builder: (context, memberSnapshot) {
             if (memberSnapshot.connectionState == ConnectionState.waiting) {
               return const Center(child: CircularProgressIndicator());
@@ -430,7 +430,7 @@ class _FinesScreenState extends State<FinesScreen> {
             final members = memberSnapshot.data ?? [];
             
             return StreamBuilder<List<TempPlayer>>(
-              stream: _firestoreService.getTempPlayers(teamProvider.currentTeam!.id),
+              stream: _repo.getTempPlayers(teamProvider.currentTeam!.id),
               builder: (context, tempSnapshot) {
                 final tempPlayers = tempSnapshot.data ?? [];
                 
@@ -516,7 +516,7 @@ class _FinesScreenState extends State<FinesScreen> {
 
 class FineDetailScreen extends StatelessWidget {
   final String fineId;
-  final FirestoreService _firestoreService = FirestoreService();
+  final MuniRepository _repo = repositorio;
 
   FineDetailScreen({super.key, required this.fineId});
 
@@ -606,7 +606,7 @@ class FineDetailScreen extends StatelessWidget {
                 ),
                 const SizedBox(height: 8),
                 StreamBuilder<List<Payment>>(
-                  stream: _firestoreService.getFinePayments(fineId, fine.teamId),
+                  stream: _repo.getFinePayments(fineId, fine.teamId),
                   builder: (context, snapshot) {
                     if (snapshot.connectionState == ConnectionState.waiting) {
                       return const LoadingWidget();
@@ -668,11 +668,7 @@ class FineDetailScreen extends StatelessWidget {
 
   Future<Fine?> _getFine() async {
     try {
-      final doc = await _firestoreService.db.collection('fines').doc(fineId).get();
-      if (doc.exists) {
-        return Fine.fromFirestore(doc);
-      }
-      return null;
+      return await _repo.getFineById(fineId);
     } catch (e) {
       return null;
     }
@@ -691,7 +687,7 @@ class _NewFineScreenState extends State<NewFineScreen> {
   final _montoController = TextEditingController();
   final _notasController = TextEditingController();
   final _cantidadMultController = TextEditingController();
-  final FirestoreService _firestoreService = FirestoreService();
+  final MuniRepository _repo = repositorio;
   
   String? _selectedJugadorId;
   String? _selectedTempPlayerId;
@@ -742,13 +738,13 @@ class _NewFineScreenState extends State<NewFineScreen> {
               const SizedBox(height: 8),
               // Jugadores Registrados
               StreamBuilder<List<TeamMember>>(
-                stream: _firestoreService.getTeamMembers(teamProvider.currentTeam!.id),
+                stream: _repo.getTeamMembers(teamProvider.currentTeam!.id),
                 builder: (context, memberSnapshot) {
                   final members = memberSnapshot.data ?? [];
                   
                   // Jugadores Temporales
                   return StreamBuilder<List<TempPlayer>>(
-                    stream: _firestoreService.getTempPlayers(teamProvider.currentTeam!.id),
+                    stream: _repo.getTempPlayers(teamProvider.currentTeam!.id),
                     builder: (context, tempSnapshot) {
                       final tempPlayers = tempSnapshot.data ?? [];
                       
@@ -825,7 +821,7 @@ class _NewFineScreenState extends State<NewFineScreen> {
               ),
               const SizedBox(height: 8),
               StreamBuilder<List<Sanction>>(
-                stream: _firestoreService.getTeamSanctions(teamProvider.currentTeam!.id),
+                stream: _repo.getTeamSanctions(teamProvider.currentTeam!.id),
                 builder: (context, snapshot) {
                   final sanctions = snapshot.data ?? [];
                   return Column(
@@ -1008,7 +1004,7 @@ class _NewFineScreenState extends State<NewFineScreen> {
       
       // Determinar si es jugador registrado o temporal
       if (_selectedJugadorId != null) {
-        final members = await _firestoreService
+        final members = await _repo
             .getTeamMembers(teamProvider.currentTeam!.id)
             .first;
         final selectedMember = members.firstWhere(
@@ -1018,7 +1014,7 @@ class _NewFineScreenState extends State<NewFineScreen> {
         jugadorId = _selectedJugadorId;
         jugadorName = selectedMember.userName;
       } else if (_selectedTempPlayerId != null) {
-        final tempPlayers = await _firestoreService
+        final tempPlayers = await _repo
             .getTempPlayers(teamProvider.currentTeam!.id)
             .first;
         final selectedTemp = tempPlayers.firstWhere(
@@ -1052,7 +1048,7 @@ class _NewFineScreenState extends State<NewFineScreen> {
         }
       }
 
-      await _firestoreService.createFine(
+      await _repo.createFine(
         teamId: teamProvider.currentTeam!.id,
         jugadorId: jugadorId,
         tempPlayerId: tempPlayerId,
